@@ -88,6 +88,66 @@ public static class LiveRetryGuard
         }
     }
 
+    /// <summary>Jellyfin Canli TV kanali bu sure icinde bu kadar kez acilamazsa o kanal bir sure denenmez.</summary>
+    private static readonly TimeSpan FailureWindow = TimeSpan.FromSeconds(60);
+    private const int FailureLimit = 3;
+    private static readonly TimeSpan FailurePause = TimeSpan.FromMinutes(3);
+
+    private static readonly Dictionary<Guid, Queue<DateTime>> ChannelFailures = new();
+    private static readonly Dictionary<Guid, DateTime> ChannelBlockedUntil = new();
+
+    /// <summary>Kanal icin bekleme suruyorsa kalan sure.</summary>
+    public static TimeSpan? ChannelBlocked(Guid channel)
+    {
+        var now = DateTime.UtcNow;
+        lock (Gate)
+        {
+            if (ChannelBlockedUntil.TryGetValue(channel, out var until))
+            {
+                if (now < until)
+                {
+                    return until - now;
+                }
+
+                ChannelBlockedUntil.Remove(channel);
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Kanalin acilamadigini kaydeder; bu kayitla bekleme basladiysa suresini dondurur.</summary>
+    public static TimeSpan? ChannelFailed(Guid channel)
+    {
+        var now = DateTime.UtcNow;
+        lock (Gate)
+        {
+            if (!ChannelFailures.TryGetValue(channel, out var q))
+            {
+                ChannelFailures[channel] = q = new Queue<DateTime>();
+            }
+
+            Trim(q, now - FailureWindow);
+            q.Enqueue(now);
+            if (q.Count < FailureLimit)
+            {
+                return null;
+            }
+
+            q.Clear();
+            ChannelBlockedUntil[channel] = now + FailurePause;
+            if (ChannelFailures.Count > 200)
+            {
+                foreach (var key in ChannelFailures.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList())
+                {
+                    ChannelFailures.Remove(key);
+                }
+            }
+
+            return FailurePause;
+        }
+    }
+
     /// <summary>Saglayicinin "cok fazla istek / baglanti siniri / engel" yanitlari.</summary>
     public static bool IsRefusal(int status) => status is 403 or 429 or 456 or 458 or 509;
 

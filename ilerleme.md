@@ -37,6 +37,8 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - 08.12.2026 19:15'te kanal açılamayınca oynatıcı 4 dakikada 234 kez yeniden denedi; sağlayıcı (Cloudflare) canlı yayınlara 403 vermeye başladı, hesap ise açıktı.
 - Eklentinin yayın ucu artık canlı `.ts` kanal açma isteklerini sayar: bir kanal 30 sn'de 6'dan, toplamda 60 sn'de 15'ten fazla açılmak istenirse 90 sn sağlayıcıya gitmeden 503 döner; sunucu üzerinden aktarmada sağlayıcı reddederse 3 dk beklenir.
 - Ayar: **"Kanal açılamayınca art arda yeniden denemeyi durdur"** (`LiveRetryGuard`, varsayılan açık).
+- Jellyfin Canlı TV kanalları doğrudan sağlayıcı adresinden açtığı için (eklentinin yayın ucu araya girmez) yeni ara katman `/videos/{kanal}/master|live|main.m3u8` isteklerinin başarısız (5xx) yanıtlarını sayar: 60 sn'de 3 başarısızlıkta o kanal 3 dk boyunca 503 döner, ffmpeg başlatılmaz; çalışan yayınlar etkilenmez.
+- Tanı (08.12.2026, izinle yapılan test): oynatıcı kimliği (curl, VLC, ffmpeg/Lavf, okhttp, IPTVSmartersPro) fark etmiyor; 87 (KANAL D HD), 85 (TRT1 HD), 89 (ATV HD) ve 392428 (KANAL D 4K) kanalları sunucudan da bu bilgisayardan da 403 veriyor, 1 ve 88 (KANAL D UHD) açılıyor. Hesap açık, kanal kimlikleri geçerli: kilit kanal bazında.
 
 ## 1.5.6.0 — LG TV'de doğrudan oynatma
 
