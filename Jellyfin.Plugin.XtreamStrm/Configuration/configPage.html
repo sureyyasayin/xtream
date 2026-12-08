@@ -156,6 +156,15 @@
                     <span>Adı Latin dışı alfabeyle yazılmış film ve dizilere (Kiril, Korece, Çince...) Türkçe ya da İngilizce adlarıyla klasör aç</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
+                    <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
+                </label>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="xsTitleFixes">Elle ad düzeltmeleri</label>
+                    <textarea id="xsTitleFixes" is="emby-textarea" rows="4" style="width:100%;font-family:monospace;"></textarea>
+                    <div class="fieldDescription">Jellyfin'in tanımadığı film ve diziler için her satıra bir tane: <code>sağlayıcıdaki ad = Doğru Ad tt1234567</code>. IMDb kimliği (tt...) ya da <code>tmdb:123</code> yazarsanız klasör adına eklenir ve Jellyfin bilgileri doğrudan bu kimlikle bulur. Örnek: <code>AfterTruthDisinformationandtheCostofFakeNews = After Truth: Disinformation and the Cost of Fake News tt11615038</code></div>
+                </div>
+                <label class="checkboxContainer">
                     <input id="xsScan" type="checkbox" is="emby-checkbox" />
                     <span>Senkronizasyon bitince kütüphaneyi tara</span>
                 </label>
@@ -230,6 +239,8 @@
                     $(page, '#xsRemoveOrphans').checked = !!c.RemoveOrphans;
                     $(page, '#xsStripPrefixes').checked = !!c.StripPrefixes;
                     $(page, '#xsPreferLatin').checked = c.PreferLatinTitles !== false;
+                    $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
+                    $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
                     $(page, '#xsRequestDelay').value = c.RequestDelayMs || 2500;
                     selected.xsMovieCats = (c.MovieCategoryIds || []).map(String);
@@ -267,6 +278,8 @@
                     c.RemoveOrphans = $(page, '#xsRemoveOrphans').checked;
                     c.StripPrefixes = $(page, '#xsStripPrefixes').checked;
                     c.PreferLatinTitles = $(page, '#xsPreferLatin').checked;
+                    c.FixGluedTitles = $(page, '#xsFixGlued').checked;
+                    c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
                     c.RequestDelayMs = Math.max(300, parseInt($(page, '#xsRequestDelay').value, 10) || 2500);
                     c.MovieCategoryIds = selected.xsMovieCats = checkedIds(page, 'xsMovieCats');

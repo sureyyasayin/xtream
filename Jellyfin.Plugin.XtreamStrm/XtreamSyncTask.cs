@@ -322,6 +322,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         progress.Report(5);
+        var fixes = Naming.ParseFixes(cfg.TitleFixes);
         var selected = new HashSet<string>(cfg.MovieCategoryIds, StringComparer.Ordinal);
         var vod = new Dictionary<string, VodCategory>(StringComparer.Ordinal);
         var total = Math.Max(1, doc.RootElement.GetArrayLength());
@@ -350,6 +351,19 @@ public class XtreamSyncTask : IScheduledTask
             var ext = CleanExt(XtreamClient.Str(el, "container_extension"), "mp4");
             var year = XtreamClient.Str(el, "year");
             var tmdb = XtreamClient.Str(el, "tmdb") ?? XtreamClient.Str(el, "tmdb_id");
+            string? imdb = null;
+
+            // Elle duzeltme ya da bosluksuz bitisik ad (or. "AfterTruthDisinformationandtheCostofFakeNews"):
+            // Jellyfin bu adla eslestiremez; dogru ad ve TMDb/IMDb kimligi klasor adina yazilir.
+            if (fixes.TryGetValue(Naming.Key(name), out var fix))
+            {
+                (name, tmdb, imdb) = (fix.Title ?? (Naming.IsGlued(name) ? Naming.SplitGlued(name) : name), fix.Tmdb ?? tmdb, fix.Imdb);
+            }
+            else if (cfg.FixGluedTitles && Naming.IsGlued(name))
+            {
+                var g = await GluedMovieAsync(client, id, name, run, ct).ConfigureAwait(false);
+                (name, tmdb, year) = (g.Title, tmdb ?? g.Tmdb, year ?? g.Year);
+            }
 
             // "Xtream Filmler" kutusu: filmin secili her kategorisine (kutuphanedeki klasorden bagimsiz).
             var entry = new VodItem
@@ -372,7 +386,7 @@ public class XtreamSyncTask : IScheduledTask
                 vc.Items.Add(entry);
             }
 
-            var (baseName, folder) = Naming.Build(name, year, tmdb, cfg.StripPrefixes);
+            var (baseName, folder) = Naming.Build(name, year, tmdb, cfg.StripPrefixes, imdb);
             var dir = Path.Combine(cfg.MoviesPath, folder);
 
             // Latin disi adli film (or. "Поводир (2014)"): Jellyfin'in buldugu Turkce/Ingilizce adla adlandirilir.
@@ -427,6 +441,75 @@ public class XtreamSyncTask : IScheduledTask
             CatalogStore.Save(Plugin.Instance!.VodCatalogPath, catalog);
         }
     }
+
+    /// <summary>
+    /// Bitisik adli filmin dogru adi, TMDb kimligi ve yili: once kayitli sonuc, yoksa Xtream film kunyesi
+    /// (get_vod_info; yalnizca bu filmler icin, her film icin bir kez). Kunyede de duzgun ad yoksa ad
+    /// buyuk harflerden bolunur. Istek basarisizsa sonuc kaydedilmez, sonraki senkronizasyonda yeniden denenir.
+    /// </summary>
+    private async Task<(string Title, string? Tmdb, string? Year)> GluedMovieAsync(XtreamClient client, string id, string name, RunState run, CancellationToken ct)
+    {
+        static string? Nz(string? v) => string.IsNullOrWhiteSpace(v) ? null : v;
+        if (run.Manifest.FixedTitles.TryGetValue(id, out var known) && known.Split('\t') is { Length: 3 } k && k[0].Length > 0)
+        {
+            run.FixedTitles[id] = known;
+            return (k[0], Nz(k[1]), Nz(k[2]));
+        }
+
+        var title = Naming.SplitGlued(name);
+        if (run.GluedLookups >= MaxGluedLookups || client.Blocked)
+        {
+            return (title, null, null);
+        }
+
+        run.GluedLookups++;
+        string? tmdb = null, year = null;
+        try
+        {
+            using var doc = await client.GetAsync("get_vod_info", "&vod_id=" + Uri.EscapeDataString(id), ct).ConfigureAwait(false);
+            var root = doc.RootElement;
+            var info = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("info", out var i) ? i : default;
+            var data = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("movie_data", out var d) ? d : default;
+            foreach (var cand in new[] { XtreamClient.Str(info, "name"), XtreamClient.Str(info, "o_name"), XtreamClient.Str(info, "title"), XtreamClient.Str(data, "name") })
+            {
+                if (cand != null && !Naming.IsGlued(cand) && cand.Any(char.IsLetter) && !Naming.IsNonLatin(cand))
+                {
+                    title = cand;
+                    break;
+                }
+            }
+
+            tmdb = XtreamClient.Str(info, "tmdb_id") ?? XtreamClient.Str(info, "tmdb");
+            if (!long.TryParse(tmdb, out var t) || t <= 0)
+            {
+                tmdb = null;
+            }
+
+            year = Naming.NormalizeYear(XtreamClient.Str(info, "releasedate") ?? XtreamClient.Str(info, "release_date") ?? XtreamClient.Str(info, "year"));
+            run.FixedTitles[id] = title + "\t" + tmdb + "\t" + year;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug("Xtream STRM: {Id} icin film kunyesi alinamadi: {Error}", id, ex.Message);
+        }
+
+        return (title, tmdb, year);
+    }
+
+    /// <summary>Dizinin klasor adi: elle duzeltme varsa o, bitisik adsa buyuk harflerden bolunmus hali.</summary>
+    private static (string Name, string? Imdb) SeriesDisplayName(string seriesName, Dictionary<string, Naming.TitleFix> fixes, PluginConfiguration cfg, ref string? tmdb)
+    {
+        if (fixes.TryGetValue(Naming.Key(seriesName), out var fix))
+        {
+            tmdb = fix.Tmdb ?? tmdb;
+            return (fix.Title ?? (Naming.IsGlued(seriesName) ? Naming.SplitGlued(seriesName) : seriesName), fix.Imdb);
+        }
+
+        return (cfg.FixGluedTitles && Naming.IsGlued(seriesName) ? Naming.SplitGlued(seriesName) : seriesName, null);
+    }
+
+    /// <summary>Bir senkronizasyonda bitisik adli filmler icin en fazla bu kadar get_vod_info istegi atilir.</summary>
+    private const int MaxGluedLookups = 300;
 
     /// <summary>
     /// Latin disi adli bir film/dizinin Latin alfabeli adi: once kayitli ad (klasor her turda ayni kalsin),
@@ -546,6 +629,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         progress.Report(35);
+        var fixes = Naming.ParseFixes(cfg.TitleFixes);
 
         // 3) Bolumler: M3U akisi satir satir okunur (onlarca MB olabilir, bellege alinmaz).
         var folders = new Dictionary<string, (string Base, string Dir, bool Claimed)>(StringComparer.OrdinalIgnoreCase);
@@ -636,7 +720,7 @@ public class XtreamSyncTask : IScheduledTask
                         meta.TryGetValue(seriesName, out var sm);
                         bucket[seriesName] = si = new CatalogSeries
                         {
-                            Name = Naming.Build(seriesName, sm.Year, null, cfg.StripPrefixes).Base,
+                            Name = Naming.Build(SeriesDisplayName(seriesName, fixes, cfg, ref sm.Tmdb).Name, sm.Year, null, cfg.StripPrefixes).Base,
                             Cover = sm.Cover ?? logo,
                             Plot = sm.Plot,
                             Year = ParseYear(sm.Year),
@@ -651,7 +735,8 @@ public class XtreamSyncTask : IScheduledTask
                 if (!folders.TryGetValue(seriesName, out var f))
                 {
                     meta.TryGetValue(seriesName, out var info);
-                    var (baseName, folder) = Naming.Build(seriesName, info.Year, info.Tmdb, cfg.StripPrefixes);
+                    var (display, imdb) = SeriesDisplayName(seriesName, fixes, cfg, ref info.Tmdb);
+                    var (baseName, folder) = Naming.Build(display, info.Year, info.Tmdb, cfg.StripPrefixes, imdb);
                     var dir = Path.Combine(cfg.SeriesPath, folder);
                     var claimed = false;
 
@@ -823,10 +908,17 @@ public class XtreamSyncTask : IScheduledTask
             latin[kv.Key] = kv.Value;
         }
 
+        var fixedTitles = new Dictionary<string, string>(old.FixedTitles, StringComparer.Ordinal);
+        foreach (var kv in run.FixedTitles)
+        {
+            fixedTitles[kv.Key] = kv.Value;
+        }
+
         new Manifest
         {
             Files = files.ToList(),
             LatinTitles = latin,
+            FixedTitles = fixedTitles,
             Dirs = dirs.ToList(),
             SeriesFiles = seriesFiles,
             SeriesStamp = stamps,
@@ -859,6 +951,11 @@ public class XtreamSyncTask : IScheduledTask
         foreach (var kv in run.LatinTitles)
         {
             manifest.LatinTitles[kv.Key] = kv.Value;
+        }
+
+        foreach (var kv in run.FixedTitles)
+        {
+            manifest.FixedTitles[kv.Key] = kv.Value;
         }
 
         manifest.LastRun = DateTime.UtcNow;
@@ -914,6 +1011,10 @@ public class XtreamSyncTask : IScheduledTask
         public Dictionary<string, string> NewSeriesStamp { get; } = new();
 
         public Dictionary<string, string> LatinTitles { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> FixedTitles { get; } = new(StringComparer.Ordinal);
+
+        public int GluedLookups { get; set; }
 
         public int Movies { get; set; }
 
