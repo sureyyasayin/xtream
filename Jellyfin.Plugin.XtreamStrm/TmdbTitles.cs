@@ -75,6 +75,76 @@ public sealed partial class TmdbTitles
         return byId is { } b ? await PickAsync(kind, b, tv, ct).ConfigureAwait(false) : null;
     }
 
+    /// <summary>
+    /// Adinda " - " ile eklenmis parca olan film/dizinin TMDb kimligi (or. "Dune - Çöl Gezegeni - Bölüm Bir (2021)",
+    /// "Çılgın Sürücü - Stuber"). Sirayla "A: B", ilk parca, son parca ve aradaki parcalar aranir; yil varsa
+    /// yil suzgeciyle. Bulunan kaydin adi aranan parcayla tutmalidir (yil yoksa birebir).
+    /// </summary>
+    public async Task<string?> FindIdBySegmentsAsync(bool tv, string name, string? year, CancellationToken ct)
+    {
+        var kind = tv ? "tv" : "movie";
+        var yearMatch = TrailingYear().Match(name);
+        var query = TrailingYear().Replace(name, string.Empty).Trim();
+        var y = Naming.NormalizeYear(year) ?? (yearMatch.Success ? Naming.NormalizeYear(yearMatch.Value.Trim(' ', '(', ')')) : null);
+        var parts = query.Split(" - ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length < 2)
+        {
+            return null;
+        }
+
+        var variants = new List<string> { string.Join(": ", parts), parts[0], parts[^1] };
+        if (parts.Length > 2)
+        {
+            variants.Add(parts[0] + ": " + parts[1]);
+            variants.AddRange(parts[1..^1]);
+        }
+
+        var yearParam = y == null ? string.Empty : (tv ? "&first_air_date_year=" : "&year=") + y;
+        foreach (var v in variants.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var n = Normalize(v);
+            if (n.Count(char.IsLetter) < 3)
+            {
+                continue; // "1 & 2", "II" gibi parcalar tek basina aranmaz
+            }
+
+            if (await SearchAsync(kind, v, yearParam, ct).ConfigureAwait(false) is { } found
+                && Similar(found, tv, n, y != null)
+                && found.TryGetProperty("id", out var idEl) && idEl.TryGetInt64(out var id) && id > 0)
+            {
+                return id.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (Failed)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Similar(JsonElement item, bool tv, string normalizedQuery, bool loose)
+    {
+        foreach (var key in tv ? new[] { "name", "original_name" } : new[] { "title", "original_title" })
+        {
+            var n = Normalize(Str(item, key) ?? string.Empty);
+            if (n.Length == 0)
+            {
+                continue;
+            }
+
+            if (n == normalizedQuery
+                || (loose && Math.Min(n.Length, normalizedQuery.Length) >= 4
+                    && (n.Contains(normalizedQuery, StringComparison.Ordinal) || normalizedQuery.Contains(n, StringComparison.Ordinal))))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task<JsonElement?> SearchAsync(string kind, string query, string yearParam, CancellationToken ct)
     {
         var res = await GetAsync("search/" + kind + "?language=tr-TR&query=" + Uri.EscapeDataString(query) + yearParam, ct).ConfigureAwait(false);

@@ -89,7 +89,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         _links = new StreamLinks(client, cfg);
-        if (cfg.PreferLatinTitles)
+        if (cfg.PreferLatinTitles || cfg.SplitTitleSearch)
         {
             var tmdbHttp = _httpClientFactory.CreateClient();
             tmdbHttp.Timeout = TimeSpan.FromSeconds(30);
@@ -373,6 +373,14 @@ public class XtreamSyncTask : IScheduledTask
                 (name, tmdb, year) = (g.Title, tmdb ?? g.Tmdb, year ?? g.Year);
             }
 
+            // Adinda " - " ile ek parca olan, TMDb kimligi bilinmeyen film (or. "Çılgın Sürücü - Stuber"):
+            // Jellyfin bu adla eslestiremez; TMDb'de parca parca aranir, kimlik klasor adina yazilir.
+            if (cfg.SplitTitleSearch && imdb == null && !(long.TryParse(tmdb, out var knownTmdb) && knownTmdb > 0)
+                && name.Contains(" - ", StringComparison.Ordinal))
+            {
+                tmdb = await SplitTitleTmdbAsync(id, name, year, cfg, run, ct).ConfigureAwait(false) ?? tmdb;
+            }
+
             // "Xtream Filmler" kutusu: filmin secili her kategorisine (kutuphanedeki klasorden bagimsiz).
             var entry = new VodItem
             {
@@ -527,6 +535,53 @@ public class XtreamSyncTask : IScheduledTask
 
     /// <summary>Bir senkronizasyonda bitisik adli filmler icin en fazla bu kadar get_vod_info istegi atilir.</summary>
     private const int MaxGluedLookups = 300;
+
+    /// <summary>
+    /// " - " ile ek parcali film adi icin TMDb kimligi. Jellyfin filmi mevcut klasorde zaten eslestirdiyse
+    /// (TMDb kimligi varsa) null doner: klasor adi degismez, izlenme durumu korunur. Sonuc bir kez kaydedilir.
+    /// </summary>
+    private async Task<string?> SplitTitleTmdbAsync(string id, string name, string? year, PluginConfiguration cfg, RunState run, CancellationToken ct)
+    {
+        var key = "split:" + id;
+        if (run.Manifest.TmdbTitles.TryGetValue(key, out var cached))
+        {
+            run.TmdbTitles[key] = cached;
+            return cached.Length > 0 ? cached : null;
+        }
+
+        try
+        {
+            var (baseName, folder) = Naming.Build(name, year, null, cfg.StripPrefixes);
+            var current = _libraryManager.FindByPath(Path.Combine(cfg.MoviesPath, folder, baseName + ".strm"), false);
+            if (current != null && current.ProviderIds.TryGetValue("Tmdb", out var matched) && !string.IsNullOrEmpty(matched))
+            {
+                return null;
+            }
+
+            if (_tmdb is not { Available: true, Failed: false })
+            {
+                return null;
+            }
+
+            var found = await _tmdb.FindIdBySegmentsAsync(false, Naming.Build(name, null, null, cfg.StripPrefixes).Base, year, ct).ConfigureAwait(false);
+            if (found != null || !_tmdb.Failed)
+            {
+                run.TmdbTitles[key] = found ?? string.Empty;
+            }
+
+            if (found != null)
+            {
+                _logger.LogInformation("Xtream STRM: {Name} -> TMDb {Id}", name, found);
+            }
+
+            return found;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug("Xtream STRM: {Name} icin TMDb kimligi aranamadi: {Error}", name, ex.Message);
+            return null;
+        }
+    }
 
     /// <summary>
     /// Latin disi adli bir film/dizinin Latin alfabeli adi ve TMDb kimligi: once TMDb (Turkce, yoksa Ingilizce;

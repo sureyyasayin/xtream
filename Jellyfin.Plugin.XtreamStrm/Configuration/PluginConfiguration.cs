@@ -109,6 +109,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool PreferLatinTitles { get; set; } = true;
 
     /// <summary>
+    /// Adinda " - " ile eklenmis parca olan ve TMDb kimligi bilinmeyen filmleri (or. "Dune - Çöl Gezegeni - Bölüm Bir")
+    /// TMDb'de parca parca ara; bulunan kimlik klasor adina [tmdbid-...] olarak yazilir, Jellyfin dogru eslestirir.
+    /// Jellyfin'in zaten eslestirdigi filmlere dokunulmaz.
+    /// </summary>
+    public bool SplitTitleSearch { get; set; } = true;
+
+    /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:
     /// dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, alinamazsa ad buyuk harflerden bolunur.
     /// </summary>
