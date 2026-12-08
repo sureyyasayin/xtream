@@ -91,6 +91,15 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool PreferLatinTitles { get; set; } = true;
 
+    /// <summary>
+    /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:
+    /// dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, alinamazsa ad buyuk harflerden bolunur.
+    /// </summary>
+    public bool FixGluedTitles { get; set; } = true;
+
+    /// <summary>Elle ad duzeltmeleri; her satir "saglayicidaki ad = Dogru Ad tt1234567".</summary>
+    public string TitleFixes { get; set; } = string.Empty;
+
     /// <summary>Senkronizasyon bitince kutuphane taramasi baslat.</summary>
     public bool ScanLibraryAfterSync { get; set; } = true;
 }

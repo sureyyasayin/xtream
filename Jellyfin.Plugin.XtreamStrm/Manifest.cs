@@ -20,6 +20,9 @@ public class Manifest
     /// <summary>film stream_id ya da "series:dizi adi" -> Latin alfabeli ad (Latin disi adli film/dizilerin klasor adi; bir kez bulunur, sabit kalir).</summary>
     public Dictionary<string, string> LatinTitles { get; set; } = new();
 
+    /// <summary>film stream_id -> "ad\ttmdb\tyil" (bitisik adli filmler icin get_vod_info'dan bir kez alinir).</summary>
+    public Dictionary<string, string> FixedTitles { get; set; } = new();
+
     public DateTime? LastRun { get; set; }
 
     public string LastMessage { get; set; } = string.Empty;
