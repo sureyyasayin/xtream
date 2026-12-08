@@ -31,6 +31,22 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - tailscale konteyneri durduruldu.
 - Film/dizi açıklamalarının Türkçe çevirisi ayarlandı.
 
+## 1.5.8.0 — " - " ile ek parçalı film adları
+
+- Sorun: eşleşmeyen 1.518 filmden 56'sının adında " - " ile eklenmiş parça var (ör. `Dune - Çöl Gezegeni - Bölüm Bir (2021)`, `Çılgın Sürücü - Stuber`); Jellyfin bu adlarla TMDb'de bulamıyordu.
+- Çözüm: TMDb kimliği bilinmeyen ve Jellyfin'in eşleştirmediği bu filmler için `A: B`, ilk parça, son parça ve ara parçalar yıl süzgeciyle TMDb'de aranır; bulunan kaydın adı aranan parçayla tutmalı. Kimlik klasör adına `[tmdbid-…]` olarak yazılır; her film için bir kez sorulur.
+- Jellyfin'in zaten eşleştirdiği filmlere dokunulmaz (klasör adı değişmez).
+- Yeni ayar: **Parça parça TMDb araması** (`SplitTitleSearch`, varsayılan açık).
+- PR #9 ile geldi; yayınlandı ve sunucuya kuruldu. Eşleşme sayısı senkronizasyondan sonra eklenecek.
+
+## 1.5.7.0 — Latin dışı adlar TMDb'den
+
+- Sorun: 1.5.3.0 Latin adı Jellyfin kütüphanesinden alıyordu; TMDb'de Türkçe çeviri yoksa Jellyfin de özgün (Korece, Rusça…) adı gösterdiği için ~66 klasör değişmedi. Sağlayıcının yanlış TMDb kimliği yanlış eşleşmeye yol açıyordu (`악마판사` → The Way of the Househusband).
+- Çözüm: Latin dışı ya da kısmen Latin dışı (ör. `逃走中 Battle Royal`) adlar doğrudan TMDb'den alınır: `tr-TR`, yoksa `en-US`. Jellyfin'in kendi TMDb anahtarı kullanılır; her içerik için bir kez sorulur ve `Manifest.TmdbTitles`'a yazılır.
+- Sağlayıcının TMDb kimliğinin özgün adı sağlayıcı adını tutmazsa ad + yılla aranır; doğru kimlik klasöre `[tmdbid-…]` olarak yazılır. TMDb'de bulunamazsa eskisi gibi Jellyfin'deki ad kullanılır.
+- Yeni tarama sonrası görevi (`LatinNamePostScanTask`): Jellyfin'de görünen ad Latin dışı kaldıysa bu adla değiştirilir ve "Ad" alanı kilitlenir (`Manifest.DisplayNames`).
+- PR #6 ile geldi; yayınlandı ve sunucuya kuruldu. Sonuçlar senkronizasyon + taramadan sonra eklenecek.
+
 ## 1.5.6.0 — LG TV'de doğrudan oynatma
 
 - Sorun: LG webOS Jellyfin uygulaması kendini "uzak video oynatamaz" diye tanıttığı için Jellyfin Xtream film, dizi ve kanallarını sunucu üzerinden aktarıyordu (panelde yine "Doğrudan oynatma" yazıyor). Jellyfin kapanınca ya da yeniden başlayınca oynatma duruyordu.
