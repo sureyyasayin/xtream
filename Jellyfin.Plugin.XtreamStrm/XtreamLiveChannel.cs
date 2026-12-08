@@ -124,7 +124,7 @@ public partial class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, I
             IsRemote = true,
             IsInfiniteStream = true,
             Container = e.Ext == "m3u8" ? "hls" : "mpegts",
-            SupportsDirectPlay = false,
+            SupportsDirectPlay = cfg.LiveDirectPlay && !cfg.ProxyStreams,
             SupportsDirectStream = true,
             SupportsTranscoding = true,
             SupportsProbing = true,

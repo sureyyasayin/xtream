@@ -43,6 +43,13 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Ayni anda acilabilecek yayin sayisi (0 = sinirsiz).</summary>
     public int LiveTunerCount { get; set; }
 
+    /// <summary>
+    /// Canli kanallari oynatici dogrudan Xtream'den acsin (Jellyfin kapansa da yayin surer).
+    /// Jellyfin akis paylasimi kapanir: ayni kanali izleyen her cihaz saglayiciya ayri baglanir.
+    /// Kanal sayisi siniri (LiveTunerCount) 0 degilse Jellyfin dogrudan oynatmaya izin vermez.
+    /// </summary>
+    public bool LiveDirectPlay { get; set; } = true;
+
     /// <summary>"Xtream Canli TV" kutusu (canli kanallar Xtream kategorilerine gore).</summary>
     public bool ShowLiveChannel { get; set; } = true;
 
