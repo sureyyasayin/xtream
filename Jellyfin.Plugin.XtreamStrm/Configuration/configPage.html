@@ -95,6 +95,11 @@
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">Açıkken aynı kanalı izleyen her cihaz sağlayıcıya ayrı bağlanır. Bağlantı sınırınız düşükse bunu göz önünde bulundurun. Doğrudan oynatma için yukarıdaki kanal sayısı 0 ve "Yayınları sunucu üzerinden aktar" kapalı olmalı.</div>
                 <label class="checkboxContainer">
+                    <input id="xsTvDirect" type="checkbox" is="emby-checkbox" />
+                    <span>LG TV film, dizi ve kanalları doğrudan Xtream'den açsın (Jellyfin kapansa da oynatma sürer)</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">LG webOS uygulaması bu öğeleri normalde Jellyfin üzerinden çeker (panelde yine "Doğrudan oynatma" yazar). Açıkken TV sağlayıcıya kendisi bağlanır. Kapatırsanız sayfayı TV'de yeniden açın.</div>
+                <label class="checkboxContainer">
                     <input id="xsLiveRemote" type="checkbox" is="emby-checkbox" />
                     <span>Kumandayla kanal değiştirme (LG webOS uygulaması ve tarayıcı)</span>
                 </label>
@@ -256,6 +261,7 @@
                     $(page, '#xsLiveFormat').value = c.LiveFormat === 'm3u8' ? 'm3u8' : 'ts';
                     $(page, '#xsLiveTunerCount').value = c.LiveTunerCount || 0;
                     $(page, '#xsLiveDirect').checked = c.LiveDirectPlay !== false;
+                    $(page, '#xsTvDirect').checked = c.TvDirectPlay !== false;
                     $(page, '#xsLiveRemote').checked = c.LiveRemoteControl !== false;
                     $(page, '#xsLiveRemoteArrows').checked = c.LiveRemoteArrows !== false;
                     $(page, '#xsHideCreds').checked = c.HideCredentials !== false;
@@ -296,6 +302,7 @@
                     c.LiveFormat = $(page, '#xsLiveFormat').value;
                     c.LiveTunerCount = parseInt($(page, '#xsLiveTunerCount').value, 10) || 0;
                     c.LiveDirectPlay = $(page, '#xsLiveDirect').checked;
+                    c.TvDirectPlay = $(page, '#xsTvDirect').checked;
                     c.LiveRemoteControl = $(page, '#xsLiveRemote').checked;
                     c.LiveRemoteArrows = $(page, '#xsLiveRemoteArrows').checked;
                     c.HideCredentials = $(page, '#xsHideCreds').checked;

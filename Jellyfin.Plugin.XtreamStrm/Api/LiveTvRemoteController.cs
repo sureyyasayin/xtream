@@ -25,7 +25,7 @@ public class LiveTvRemoteController : ControllerBase
     {
         Response.Headers.CacheControl = "no-cache";
         var cfg = Plugin.Instance?.Configuration;
-        if (cfg == null || !(cfg.LiveRemoteControl || cfg.OpenLibraryCard))
+        if (cfg == null || !(cfg.LiveRemoteControl || cfg.OpenLibraryCard || cfg.TvDirectPlay))
         {
             return Content(string.Empty, "application/javascript; charset=utf-8");
         }
@@ -33,7 +33,8 @@ public class LiveTvRemoteController : ControllerBase
         static string B(bool v) => v ? "true" : "false";
         var settings = "window.__xtreamLiveRemoteCfg={remote:" + B(cfg.LiveRemoteControl)
             + ",arrows:" + B(cfg.LiveRemoteArrows)
-            + ",libraryCard:" + B(cfg.OpenLibraryCard) + "};\n";
+            + ",libraryCard:" + B(cfg.OpenLibraryCard)
+            + ",remoteVideo:" + B(cfg.TvDirectPlay) + "};\n";
         return Content(settings + Script.Value, "application/javascript; charset=utf-8");
     }
 }
