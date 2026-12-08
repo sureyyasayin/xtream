@@ -49,6 +49,7 @@ Eklenti hiçbir içerik listesi taşımaz/dağıtmaz; README'deki bu ifadeyi kor
 | `Manifest.cs` | Eklentinin oluşturduğu dosyaların kaydı. **Temizlik yalnızca buradaki kayıtlara dokunur**; kullanıcının kendi dosyaları asla silinmez. Ayrıca dizi `last_modified` önbelleği ve sabitlenmiş Latin adlar. |
 | `StreamLinks.cs` + `Api/StreamController.cs` | İmzalı oynatma adresleri ve yönlendirme/aktarma ucu (oturumsuz; imza sunucuya özel `StreamSecret` ile). |
 | `MovieFallback.cs` | Sağlayıcıda boş gelen film için aynı ad+yıl ya da aynı TMDb kimlikli başka kopyayı bulur (10 dk önbellek). |
+| `LiveRetryGuard.cs` + `LiveTvFailureMiddleware.cs` | Canlı yayının art arda yeniden denenmesini engeller. Jellyfin Canlı TV (M3U tuner, kanal adresi doğrudan sağlayıcı): ara katman `/videos/{kanal}/master|live|main.m3u8` başarısız (5xx) yanıtlarını sayar, 3/60 sn → o kanal 3 dk 503. `/XtreamStrm/Play` (Xtream kutusu, `.ts`): kanal başına 6/30 sn, toplam 15/60 sn → 90 sn; aktarmada sağlayıcı reddi → 3 dk. Ayar `LiveRetryGuard`. |
 | `IdleTimeoutStream.cs` | Veri gelmeyen akışı 60 sn sonra keser. |
 | `LiveTvSync.cs` | Canlı kanallar → M3U, XMLTV süzme, Jellyfin Canlı TV tuner/rehber kaydı. |
 | `StaleChannelCleaner.cs` | Hesap/adres değişince veritabanında kalan eski kanal kayıtlarını siler. |
