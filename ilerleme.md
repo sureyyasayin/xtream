@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.7.0 | 08.12.2026 | Latin dışı adlar TMDb'den (Türkçe/İngilizce), yanlış eşleşme düzeltmesi, Jellyfin'de görünen ad |
 | 1.5.6.0 | 08.12.2026 | LG TV'de film/dizi/kanal doğrudan sağlayıcıdan |
 | 1.5.5.0 | 08.12.2026 | Canlı TV doğrudan oynatma |
 | 1.5.4.0 | 08.12.2026 | Bitişik yazılmış adların düzeltilmesi, elle ad düzeltmeleri |

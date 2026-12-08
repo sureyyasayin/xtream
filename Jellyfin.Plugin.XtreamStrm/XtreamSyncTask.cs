@@ -28,6 +28,7 @@ public class XtreamSyncTask : IScheduledTask
     private readonly ITaskManager _taskManager;
     private readonly ITunerHostManager _tunerHostManager;
     private StreamLinks? _links;
+    private TmdbTitles? _tmdb;
 
     public XtreamSyncTask(
         IHttpClientFactory httpClientFactory,
@@ -88,6 +89,13 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         _links = new StreamLinks(client, cfg);
+        if (cfg.PreferLatinTitles)
+        {
+            var tmdbHttp = _httpClientFactory.CreateClient();
+            tmdbHttp.Timeout = TimeSpan.FromSeconds(30);
+            _tmdb = new TmdbTitles(tmdbHttp, _logger);
+        }
+
         var linkNote = string.Empty;
         if (cfg.HideCredentials && !_links.Hidden)
         {
@@ -389,18 +397,22 @@ public class XtreamSyncTask : IScheduledTask
             var (baseName, folder) = Naming.Build(name, year, tmdb, cfg.StripPrefixes, imdb);
             var dir = Path.Combine(cfg.MoviesPath, folder);
 
-            // Latin disi adli film (or. "Поводир (2014)"): Jellyfin'in buldugu Turkce/Ingilizce adla adlandirilir.
-            // Eski klasordeki .strm bu turda istenmedigi icin normal temizlikle kaldirilir.
+            // Latin disi adli film (or. "Поводир (2014)"): TMDb'deki Turkce/Ingilizce adla adlandirilir
+            // (TMDb'de yoksa Jellyfin'in buldugu adla). Eski klasordeki .strm bu turda istenmedigi icin
+            // normal temizlikle kaldirilir.
             var renamed = false;
-            if (cfg.PreferLatinTitles && Naming.IsNonLatin(baseName)
-                && LatinTitle(id, BaseItemKind.Movie, Path.Combine(dir, baseName + ".strm"), tmdb, run) is string latin)
+            string? displayName = null;
+            if (cfg.PreferLatinTitles && Naming.HasNonLatin(baseName)
+                && await LatinNameAsync(id, false, Naming.Build(name, null, null, cfg.StripPrefixes).Base, year, tmdb, Path.Combine(dir, baseName + ".strm"), run, ct).ConfigureAwait(false) is { } latin)
             {
-                var (latinBase, latinFolder) = Naming.Build(latin, year, tmdb, false);
+                var (latinBase, latinFolder) = Naming.Build(latin.Title, year, latin.Tmdb, false);
                 var latinDir = Path.Combine(cfg.MoviesPath, latinFolder);
-                if (!Naming.IsNonLatin(latinBase) && run.Claim(latinDir))
+                if (!Naming.HasNonLatin(latinBase) && run.Claim(latinDir))
                 {
                     (baseName, folder, dir) = (latinBase, latinFolder, latinDir);
-                    entry.Name = Naming.Build(latin, year, null, false).Base;
+                    entry.Name = Naming.Build(latin.Title, year, null, false).Base;
+                    entry.Tmdb = latin.Tmdb ?? entry.Tmdb;
+                    displayName = latin.Title;
                     renamed = true;
                 }
             }
@@ -416,6 +428,11 @@ public class XtreamSyncTask : IScheduledTask
             if (!run.Desired.Add(file))
             {
                 continue; // ayni film birden fazla kez listelenmis
+            }
+
+            if (displayName != null)
+            {
+                run.DisplayNames[file] = displayName;
             }
 
             if (WriteIfChanged(file, _links!.Movie(id, ext)))
@@ -510,6 +527,46 @@ public class XtreamSyncTask : IScheduledTask
 
     /// <summary>Bir senkronizasyonda bitisik adli filmler icin en fazla bu kadar get_vod_info istegi atilir.</summary>
     private const int MaxGluedLookups = 300;
+
+    /// <summary>
+    /// Latin disi adli bir film/dizinin Latin alfabeli adi ve TMDb kimligi: once TMDb (Turkce, yoksa Ingilizce;
+    /// sonuc bir kez alinip kaydedilir), TMDb'de bulunamazsa Jellyfin kutuphanesindeki ad.
+    /// </summary>
+    private async Task<(string Title, string? Tmdb)?> LatinNameAsync(string key, bool tv, string name, string? year, string? tmdb, string defaultPath, RunState run, CancellationToken ct)
+    {
+        if (run.Manifest.TmdbTitles.TryGetValue(key, out var cached))
+        {
+            run.TmdbTitles[key] = cached;
+            var parts = cached.Split('\t');
+            if (parts.Length == 2 && parts[0].Length > 0)
+            {
+                return (parts[0], parts[1]);
+            }
+        }
+        else if (_tmdb is { Available: true, Failed: false })
+        {
+            try
+            {
+                if (await _tmdb.FindAsync(tv, name, year, tmdb, ct).ConfigureAwait(false) is { } found)
+                {
+                    run.TmdbTitles[key] = found.Title + "\t" + found.TmdbId;
+                    _logger.LogInformation("Xtream STRM: {Name} -> {Title} (TMDb {Id})", name, found.Title, found.TmdbId);
+                    return (found.Title, found.TmdbId);
+                }
+
+                if (!_tmdb.Failed)
+                {
+                    run.TmdbTitles[key] = string.Empty; // TMDb'de yok: tekrar sorulmaz
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug("Xtream STRM: {Name} icin TMDb adi alinamadi: {Error}", name, ex.Message);
+            }
+        }
+
+        return LatinTitle(key, tv ? BaseItemKind.Series : BaseItemKind.Movie, defaultPath, tmdb, run) is string t ? (t, tmdb) : null;
+    }
 
     /// <summary>
     /// Latin disi adli bir film/dizinin Latin alfabeli adi: once kayitli ad (klasor her turda ayni kalsin),
@@ -740,18 +797,20 @@ public class XtreamSyncTask : IScheduledTask
                     var dir = Path.Combine(cfg.SeriesPath, folder);
                     var claimed = false;
 
-                    // Latin disi adli dizi: Jellyfin'in buldugu Turkce/Ingilizce adla adlandirilir.
-                    if (cfg.PreferLatinTitles && Naming.IsNonLatin(baseName)
-                        && LatinTitle("series:" + seriesName, BaseItemKind.Series, dir, info.Tmdb, run) is string latin)
+                    // Latin disi adli dizi: TMDb'deki Turkce/Ingilizce adla adlandirilir (yoksa Jellyfin'in buldugu adla).
+                    if (cfg.PreferLatinTitles && Naming.HasNonLatin(baseName)
+                        && await LatinNameAsync("series:" + seriesName, true, Naming.Build(display, null, null, cfg.StripPrefixes).Base, info.Year, info.Tmdb, dir, run, ct).ConfigureAwait(false) is { } latin)
                     {
-                        var (latinBase, latinFolder) = Naming.Build(latin, info.Year, info.Tmdb, false);
+                        var (latinBase, latinFolder) = Naming.Build(latin.Title, info.Year, latin.Tmdb, false);
                         var latinDir = Path.Combine(cfg.SeriesPath, latinFolder);
-                        if (!Naming.IsNonLatin(latinBase) && run.Claim(latinDir))
+                        if (!Naming.HasNonLatin(latinBase) && run.Claim(latinDir))
                         {
                             (baseName, dir, claimed) = (latinBase, latinDir, true);
+                            run.DisplayNames[latinDir] = latin.Title;
                             if (catalog.TryGetValue(group, out var lb) && lb.TryGetValue(seriesName, out var ls))
                             {
-                                ls.Name = Naming.Build(latin, info.Year, null, false).Base;
+                                ls.Name = Naming.Build(latin.Title, info.Year, null, false).Base;
+                                ls.Tmdb = latin.Tmdb ?? ls.Tmdb;
                             }
                         }
                     }
@@ -914,11 +973,25 @@ public class XtreamSyncTask : IScheduledTask
             fixedTitles[kv.Key] = kv.Value;
         }
 
+        var tmdbTitles = new Dictionary<string, string>(old.TmdbTitles, StringComparer.Ordinal);
+        foreach (var kv in run.TmdbTitles)
+        {
+            tmdbTitles[kv.Key] = kv.Value;
+        }
+
+        var displayNames = new Dictionary<string, string>(old.DisplayNames, StringComparer.Ordinal);
+        foreach (var kv in run.DisplayNames)
+        {
+            displayNames[kv.Key] = kv.Value;
+        }
+
         new Manifest
         {
             Files = files.ToList(),
             LatinTitles = latin,
             FixedTitles = fixedTitles,
+            TmdbTitles = tmdbTitles,
+            DisplayNames = displayNames,
             Dirs = dirs.ToList(),
             SeriesFiles = seriesFiles,
             SeriesStamp = stamps,
@@ -956,6 +1029,24 @@ public class XtreamSyncTask : IScheduledTask
         foreach (var kv in run.FixedTitles)
         {
             manifest.FixedTitles[kv.Key] = kv.Value;
+        }
+
+        foreach (var kv in run.TmdbTitles)
+        {
+            manifest.TmdbTitles[kv.Key] = kv.Value;
+        }
+
+        if (cleaned)
+        {
+            // Yalnizca bu turda yazilan dosya/klasorlerin adlari tutulur.
+            manifest.DisplayNames = new Dictionary<string, string>(run.DisplayNames, StringComparer.Ordinal);
+        }
+        else
+        {
+            foreach (var kv in run.DisplayNames)
+            {
+                manifest.DisplayNames[kv.Key] = kv.Value;
+            }
         }
 
         manifest.LastRun = DateTime.UtcNow;
@@ -1013,6 +1104,10 @@ public class XtreamSyncTask : IScheduledTask
         public Dictionary<string, string> LatinTitles { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, string> FixedTitles { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> TmdbTitles { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> DisplayNames { get; } = new(StringComparer.Ordinal);
 
         public int GluedLookups { get; set; }
 

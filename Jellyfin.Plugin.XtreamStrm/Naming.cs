@@ -221,6 +221,33 @@ public static partial class Naming
         return other > latin;
     }
 
+    /// <summary>
+    /// Adda Latin disi alfabeyle yazilmis kisim var mi (or. "逃走中 Battle Royal"). Tek tuk harf
+    /// (or. bir Yunan harfi) sayilmaz; birlesik isaretler (Aşk Alevi̇) harf olmadigi icin sayilmaz.
+    /// </summary>
+    public static bool HasNonLatin(string name)
+    {
+        int latin = 0, other = 0;
+        foreach (var c in name)
+        {
+            if (!char.IsLetter(c))
+            {
+                continue;
+            }
+
+            if (c <= '\u024F' || (c >= '\u1E00' && c <= '\u1EFF'))
+            {
+                latin++;
+            }
+            else
+            {
+                other++;
+            }
+        }
+
+        return other >= 2 || other > latin;
+    }
+
     /// <summary>"2024" veya "2024-05-01" gibi degerlerden yili cikarir.</summary>
     public static string? NormalizeYear(string? value)
     {
