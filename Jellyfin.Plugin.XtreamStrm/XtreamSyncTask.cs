@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.XtreamStrm.Configuration;
+using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
 using MediaBrowser.Model.Tasks;
@@ -371,9 +373,25 @@ public class XtreamSyncTask : IScheduledTask
             }
 
             var (baseName, folder) = Naming.Build(name, year, tmdb, cfg.StripPrefixes);
-
             var dir = Path.Combine(cfg.MoviesPath, folder);
-            if (!run.Claim(dir))
+
+            // Latin disi adli film (or. "Поводир (2014)"): Jellyfin'in buldugu Turkce/Ingilizce adla adlandirilir.
+            // Eski klasordeki .strm bu turda istenmedigi icin normal temizlikle kaldirilir.
+            var renamed = false;
+            if (cfg.PreferLatinTitles && Naming.IsNonLatin(baseName)
+                && LatinTitle(id, BaseItemKind.Movie, Path.Combine(dir, baseName + ".strm"), tmdb, run) is string latin)
+            {
+                var (latinBase, latinFolder) = Naming.Build(latin, year, tmdb, false);
+                var latinDir = Path.Combine(cfg.MoviesPath, latinFolder);
+                if (!Naming.IsNonLatin(latinBase) && run.Claim(latinDir))
+                {
+                    (baseName, folder, dir) = (latinBase, latinFolder, latinDir);
+                    entry.Name = Naming.Build(latin, year, null, false).Base;
+                    renamed = true;
+                }
+            }
+
+            if (!renamed && !run.Claim(dir))
             {
                 run.SkippedExisting++;
                 continue;
@@ -408,6 +426,56 @@ public class XtreamSyncTask : IScheduledTask
 
             CatalogStore.Save(Plugin.Instance!.VodCatalogPath, catalog);
         }
+    }
+
+    /// <summary>
+    /// Latin disi adli bir film/dizinin Latin alfabeli adi: once kayitli ad (klasor her turda ayni kalsin),
+    /// yoksa kutuphanedeki ayni TMDb kimlikli ya da ayni yoldaki ogenin Jellyfin adi / ozgun adi.
+    /// Xtream'e istek gitmez; film henuz taranmadiysa sonraki senkronizasyonda yeniden denenir.
+    /// </summary>
+    private string? LatinTitle(string id, BaseItemKind kind, string defaultPath, string? tmdb, RunState run)
+    {
+        if (run.Manifest.LatinTitles.TryGetValue(id, out var known) && !string.IsNullOrWhiteSpace(known))
+        {
+            run.LatinTitles[id] = known;
+            return known;
+        }
+
+        try
+        {
+            BaseItem? item = null;
+            if (long.TryParse(tmdb, out var tmdbId) && tmdbId > 0)
+            {
+                item = _libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    IncludeItemTypes = new[] { kind },
+                    HasAnyProviderId = new Dictionary<string, string> { ["Tmdb"] = tmdbId.ToString(CultureInfo.InvariantCulture) },
+                    Recursive = true
+                }).FirstOrDefault(i => !Naming.IsNonLatin(i.Name ?? string.Empty) || !Naming.IsNonLatin(i.OriginalTitle ?? string.Empty));
+            }
+
+            item ??= _libraryManager.FindByPath(defaultPath, kind == BaseItemKind.Series);
+            if (item == null)
+            {
+                return null;
+            }
+
+            foreach (var title in new[] { item.Name, item.OriginalTitle })
+            {
+                var t = title?.Trim();
+                if (!string.IsNullOrEmpty(t) && !Naming.IsNonLatin(t) && t.Any(char.IsLetter))
+                {
+                    run.LatinTitles[id] = t;
+                    return t;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Xtream STRM: {Id} icin Latin ad bulunamadi: {Error}", id, ex.Message);
+        }
+
+        return null;
     }
 
     private static int? ParseYear(string? value) =>
@@ -585,7 +653,25 @@ public class XtreamSyncTask : IScheduledTask
                     meta.TryGetValue(seriesName, out var info);
                     var (baseName, folder) = Naming.Build(seriesName, info.Year, info.Tmdb, cfg.StripPrefixes);
                     var dir = Path.Combine(cfg.SeriesPath, folder);
-                    var claimed = run.Claim(dir);
+                    var claimed = false;
+
+                    // Latin disi adli dizi: Jellyfin'in buldugu Turkce/Ingilizce adla adlandirilir.
+                    if (cfg.PreferLatinTitles && Naming.IsNonLatin(baseName)
+                        && LatinTitle("series:" + seriesName, BaseItemKind.Series, dir, info.Tmdb, run) is string latin)
+                    {
+                        var (latinBase, latinFolder) = Naming.Build(latin, info.Year, info.Tmdb, false);
+                        var latinDir = Path.Combine(cfg.SeriesPath, latinFolder);
+                        if (!Naming.IsNonLatin(latinBase) && run.Claim(latinDir))
+                        {
+                            (baseName, dir, claimed) = (latinBase, latinDir, true);
+                            if (catalog.TryGetValue(group, out var lb) && lb.TryGetValue(seriesName, out var ls))
+                            {
+                                ls.Name = Naming.Build(latin, info.Year, null, false).Base;
+                            }
+                        }
+                    }
+
+                    claimed = claimed || run.Claim(dir);
                     if (claimed)
                     {
                         run.Series++;
@@ -731,9 +817,16 @@ public class XtreamSyncTask : IScheduledTask
             stamps[kv.Key] = kv.Value;
         }
 
+        var latin = new Dictionary<string, string>(old.LatinTitles, StringComparer.Ordinal);
+        foreach (var kv in run.LatinTitles)
+        {
+            latin[kv.Key] = kv.Value;
+        }
+
         new Manifest
         {
             Files = files.ToList(),
+            LatinTitles = latin,
             Dirs = dirs.ToList(),
             SeriesFiles = seriesFiles,
             SeriesStamp = stamps,
@@ -763,6 +856,11 @@ public class XtreamSyncTask : IScheduledTask
         manifest.Dirs = dirs.ToList();
         manifest.SeriesFiles = run.NewSeriesFiles;
         manifest.SeriesStamp = run.NewSeriesStamp;
+        foreach (var kv in run.LatinTitles)
+        {
+            manifest.LatinTitles[kv.Key] = kv.Value;
+        }
+
         manifest.LastRun = DateTime.UtcNow;
         manifest.LastMessage = message;
         manifest.Save(plugin.ManifestPath);
@@ -814,6 +912,8 @@ public class XtreamSyncTask : IScheduledTask
         public Dictionary<string, List<string>> NewSeriesFiles { get; } = new();
 
         public Dictionary<string, string> NewSeriesStamp { get; } = new();
+
+        public Dictionary<string, string> LatinTitles { get; } = new(StringComparer.Ordinal);
 
         public int Movies { get; set; }
 

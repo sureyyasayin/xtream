@@ -63,6 +63,33 @@ public static partial class Naming
         return (baseName, folder);
     }
 
+    /// <summary>
+    /// Ad cogunlukla Latin disi bir alfabeyle mi yazilmis (Kiril, Hangul, Cin, Arap...).
+    /// Latin harfleri Turkce karakterleri de kapsar (U+0000-U+024F, U+1E00-U+1EFF).
+    /// </summary>
+    public static bool IsNonLatin(string name)
+    {
+        int latin = 0, other = 0;
+        foreach (var c in name)
+        {
+            if (!char.IsLetter(c))
+            {
+                continue;
+            }
+
+            if (c <= '\u024F' || (c >= '\u1E00' && c <= '\u1EFF'))
+            {
+                latin++;
+            }
+            else
+            {
+                other++;
+            }
+        }
+
+        return other > latin;
+    }
+
     /// <summary>"2024" veya "2024-05-01" gibi degerlerden yili cikarir.</summary>
     public static string? NormalizeYear(string? value)
     {
