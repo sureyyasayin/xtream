@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.6.0",
+        "changelog": "LG TV'de dogrudan oynatma (varsayilan acik): LG webOS uygulamasi Xtream film, dizi ve kanallari artik Jellyfin uzerinden degil dogrudan saglayicidan acar; Jellyfin kapansa ya da yeniden baslasa da izlenen icerik surer. Ayar: TV dogrudan oynatma.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.6.0.zip",
+        "checksum": "c4de220b4f5028fbaf9932baebc55327",
+        "timestamp": "2026-12-08T12:49:35Z"
+      },
+      {
         "version": "1.5.5.0",
         "changelog": "Canli TV dogrudan oynatma (varsayilan acik): kanal adresi oynaticiya dogrudan verilir, Jellyfin kapansa ya da yeniden baslasa da izlenen kanal surer. Bu acikken akis paylasimi kapalidir; ayni kanali izleyen her cihaz saglayiciya ayri baglanir.",
         "targetAbi": "12.4.0.0",
