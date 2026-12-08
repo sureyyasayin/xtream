@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.4.0",
+        "changelog": "Saglayicida bosluksuz bitisik yazilmis adlar (or. AfterTruthDisinformationandtheCostofFakeNews) duzeltilir: dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, yoksa ad buyuk harflerden bolunur. Ayarlara elle ad duzeltmeleri eklendi: 'ad = Dogru Ad tt1234567' yazilinca klasore IMDb/TMDb kimligi eklenir.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.4.0.zip",
+        "checksum": "ba83df9ded61be29de053f62442f2f8c",
+        "timestamp": "2026-12-08T11:49:40Z"
+      },
+      {
         "version": "1.5.3.0",
         "changelog": "Saglayicida adi Latin disi alfabeyle (Kiril, Hangul vb.) yazilmis film ve dizilerin klasorleri Jellyfin'deki Turkce ya da ozgun Latin adla olusur; ad sabit kalir, eski klasor temizlenir. Ayar: Latin adlari tercih et (varsayilan acik).",
         "targetAbi": "12.4.0.0",
