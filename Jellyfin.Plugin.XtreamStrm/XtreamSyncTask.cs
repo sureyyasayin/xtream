@@ -89,7 +89,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         _links = new StreamLinks(client, cfg);
-        if (cfg.PreferLatinTitles || cfg.SplitTitleSearch || cfg.StrictSeriesMatch)
+        if (cfg.PreferLatinTitles || cfg.SplitTitleSearch || cfg.StrictSeriesMatch || cfg.StrictMovieMatch)
         {
             var tmdbHttp = _httpClientFactory.CreateClient();
             tmdbHttp.Timeout = TimeSpan.FromSeconds(30);
@@ -373,6 +373,12 @@ public class XtreamSyncTask : IScheduledTask
                 (name, tmdb, year) = (g.Title, tmdb ?? g.Tmdb, year ?? g.Year);
             }
 
+            // Yili ada bitisik yazilmis ad ("Rio2011", "Up2009"): Jellyfin "Rio2011" diye arayip alakasiz kayit buluyordu.
+            if (cfg.FixGluedTitles && fix == null)
+            {
+                (name, year) = Naming.SplitGluedYear(name, year);
+            }
+
             // Adinda " - " ile ek parca olan, TMDb kimligi bilinmeyen film (or. "Çılgın Sürücü - Stuber"):
             // Jellyfin bu adla eslestiremez; TMDb'de parca parca aranir, kimlik klasor adina yazilir.
             if (cfg.SplitTitleSearch && imdb == null && !(long.TryParse(tmdb, out var knownTmdb) && knownTmdb > 0)
@@ -402,6 +408,19 @@ public class XtreamSyncTask : IScheduledTask
                 vc.Items.Add(entry);
             }
 
+            // Emin olunan TMDb eslesmesi: saglayici kimligi ad + yille denetlenir; emin olunmazsa kimlik yazilmaz.
+            var strict = false;
+            if (cfg.StrictMovieMatch && fix == null && imdb == null)
+            {
+                var plainName = Naming.Build(name, year, null, cfg.StripPrefixes);
+                var current = Path.Combine(cfg.MoviesPath, plainName.Folder, plainName.Base + ".strm");
+                if (await DecideMatchAsync(false, "movie:" + id, Naming.Build(name, null, null, cfg.StripPrefixes).Base, year, tmdb, current, run, ct).ConfigureAwait(false) is { } d)
+                {
+                    (strict, tmdb) = (true, d.Length > 0 ? d : null);
+                    entry.Tmdb = tmdb;
+                }
+            }
+
             var (baseName, folder) = Naming.Build(name, year, tmdb, cfg.StripPrefixes, imdb);
             var dir = Path.Combine(cfg.MoviesPath, folder);
 
@@ -411,15 +430,16 @@ public class XtreamSyncTask : IScheduledTask
             var renamed = false;
             string? displayName = null;
             if (cfg.PreferLatinTitles && Naming.HasNonLatin(baseName)
-                && await LatinNameAsync(id, false, Naming.Build(name, null, null, cfg.StripPrefixes).Base, year, tmdb, Path.Combine(dir, baseName + ".strm"), run, ct).ConfigureAwait(false) is { } latin)
+                && await LatinNameAsync(id, false, Naming.Build(name, null, null, cfg.StripPrefixes).Base, year, tmdb, Path.Combine(dir, baseName + ".strm"), run, ct, strict).ConfigureAwait(false) is { } latin)
             {
-                var (latinBase, latinFolder) = Naming.Build(latin.Title, year, latin.Tmdb, false);
+                var latinTmdb = strict ? tmdb : latin.Tmdb;
+                var (latinBase, latinFolder) = Naming.Build(latin.Title, year, latinTmdb, false);
                 var latinDir = Path.Combine(cfg.MoviesPath, latinFolder);
                 if (!Naming.HasNonLatin(latinBase) && run.Claim(latinDir))
                 {
                     (baseName, folder, dir) = (latinBase, latinFolder, latinDir);
                     entry.Name = Naming.Build(latin.Title, year, null, false).Base;
-                    entry.Tmdb = latin.Tmdb ?? entry.Tmdb;
+                    entry.Tmdb = strict ? latinTmdb : latin.Tmdb ?? entry.Tmdb;
                     displayName = latin.Title;
                     renamed = true;
                 }
@@ -448,8 +468,17 @@ public class XtreamSyncTask : IScheduledTask
                 run.Written++;
             }
 
+            // TMDb'de emin olunan eslesme yok: Jellyfin'in kendi aramasi da kapatilir (alakasiz filme baglanmasin).
+            if (strict && tmdb == null)
+            {
+                WriteLockedNfo(Path.Combine(dir, baseName + ".nfo"), false, displayName ?? Naming.Build(name, null, null, cfg.StripPrefixes).Base,
+                    year, null, XtreamClient.Str(el, "rating"), XtreamClient.Str(el, "stream_icon"), run);
+            }
+
             run.Movies++;
         }
+
+        LogMatchStats("film", run);
 
         if (catalogOk)
         {
@@ -691,13 +720,15 @@ public class XtreamSyncTask : IScheduledTask
 
     private const string NfoName = "tvshow.nfo";
 
+    /// <summary>Bir senkronizasyonda en fazla bu kadar icerik TMDb'de denetlenir (kalanlar sonraki gecelere kalir).</summary>
+    private const int MaxMatchChecks = 4000;
+
     /// <summary>Eslesmeyen dizi bu kadar gun sonra TMDb'de yeniden aranir (TMDb'ye sonradan eklenmis olabilir).</summary>
     private const int UnmatchedRecheckDays = 30;
 
     /// <summary>
-    /// Secili kategorilerdeki dizilerin TMDb kimligini denetler: saglayici kimligi ad + yille tutuyor mu, tutmuyorsa
-    /// TMDb'de emin olunan bir kayit var mi. Sonuc dizi basina bir kez alinir ve manifest'e yazilir; Xtream'e istek gitmez.
-    /// TMDb'ye ulasilamazsa o diziler icin karar verilmez (eski davranis, sonraki senkronizasyonda yeniden denenir).
+    /// Secili kategorilerdeki dizilerin TMDb kimligini denetler (bkz. <see cref="DecideMatchAsync"/>).
+    /// Bolum listesi acilmadan once calisir; Xtream'e istek gitmez.
     /// </summary>
     private async Task MatchSeriesAsync(
         HashSet<string> names,
@@ -709,8 +740,7 @@ public class XtreamSyncTask : IScheduledTask
         IProgress<double> progress,
         CancellationToken ct)
     {
-        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        int asked = 0, rejected = 0, unmatched = 0, done = 0;
+        var done = 0;
         foreach (var seriesName in names)
         {
             if ((++done & 63) == 0)
@@ -725,91 +755,122 @@ public class XtreamSyncTask : IScheduledTask
             }
 
             meta.TryGetValue(seriesName, out var info);
-            var providerTmdb = long.TryParse(info.Tmdb, out var p) && p > 0 ? p.ToString(CultureInfo.InvariantCulture) : string.Empty;
-
-            if (run.Manifest.SeriesMatches.TryGetValue(seriesName, out var cached)
-                && cached.Split('\t') is { Length: 3 } c && c[0] == providerTmdb
-                && (c[1].Length > 0 || (DateTime.TryParse(c[2], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when)
-                                        && (DateTime.UtcNow - when).TotalDays < UnmatchedRecheckDays)))
+            var display = SeriesDisplayName(seriesName, fixes, cfg, ref info.Tmdb).Name;
+            var plain = Path.Combine(cfg.SeriesPath, Naming.Build(display, info.Year, null, cfg.StripPrefixes).Folder);
+            if (await DecideMatchAsync(true, seriesName, Naming.Build(display, null, null, cfg.StripPrefixes).Base, info.Year, info.Tmdb, plain, run, ct).ConfigureAwait(false) is { } d)
             {
-                run.SeriesMatches[seriesName] = cached;
-                if (!c[1].StartsWith('='))
-                {
-                    matches[seriesName] = c[1].Length > 0 ? c[1] : null;
-                }
-
-                continue;
-            }
-
-            if (_tmdb is not { Available: true, Failed: false })
-            {
-                continue;
-            }
-
-            try
-            {
-                var display = SeriesDisplayName(seriesName, fixes, cfg, ref info.Tmdb).Name;
-                var (decided, id) = await _tmdb.MatchAsync(true, Naming.Build(display, null, null, cfg.StripPrefixes).Base, info.Year, providerTmdb, ct).ConfigureAwait(false);
-                if (!decided)
-                {
-                    continue;
-                }
-
-                asked++;
-
-                // Saglayici kimlik vermemisti ve Jellyfin mevcut klasoru zaten ayni kayitla eslestirdiyse klasor adi degismez.
-                if (id != null && providerTmdb.Length == 0)
-                {
-                    var plain = Path.Combine(cfg.SeriesPath, Naming.Build(display, info.Year, null, cfg.StripPrefixes).Folder);
-                    if (_libraryManager.FindByPath(plain, true) is { } current
-                        && current.ProviderIds.TryGetValue("Tmdb", out var jf) && jf == id)
-                    {
-                        // "=kimlik": klasor kimliksiz kalir, kilitlenmez (Jellyfin'in eslesmesi zaten dogru).
-                        run.SeriesMatches[seriesName] = providerTmdb + "\t=" + id + "\t" + today;
-                        continue;
-                    }
-                }
-
-                if (id == null)
-                {
-                    unmatched++;
-                    if (providerTmdb.Length > 0)
-                    {
-                        rejected++;
-                        _logger.LogInformation("Xtream STRM: {Name} saglayici TMDb {Id} tutmuyor, emin olunan eslesme yok", seriesName, providerTmdb);
-                    }
-                }
-                else if (id != providerTmdb)
-                {
-                    _logger.LogInformation("Xtream STRM: {Name} -> TMDb {Id} (saglayici: {Old})", seriesName, id, providerTmdb.Length > 0 ? providerTmdb : "-");
-                }
-
-                run.SeriesMatches[seriesName] = providerTmdb + "\t" + (id ?? string.Empty) + "\t" + today;
-                matches[seriesName] = id;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogDebug("Xtream STRM: {Name} icin TMDb eslesmesi denetlenemedi: {Error}", seriesName, ex.Message);
+                matches[seriesName] = d.Length > 0 ? d : null;
             }
         }
 
-        if (asked > 0)
-        {
-            _logger.LogInformation(
-                "Xtream STRM: {Asked} dizi TMDb'de denetlendi; {Unmatched} dizide emin olunan eslesme yok ({Rejected} yanlis saglayici kimligi)",
-                asked,
-                unmatched,
-                rejected);
-        }
+        LogMatchStats("dizi", run);
     }
 
     /// <summary>
-    /// TMDb'de karsiligi bulunamayan dizi icin kilitli tvshow.nfo: Jellyfin internetten bilgi aramaz (alakasiz diziye
-    /// baglanmaz); ad, yil, aciklama ve afis saglayicidan gelir. Kullanicinin ya da Jellyfin'in yazdigi nfo'ya dokunulmaz.
+    /// TMDb eslesme karari (dizi ve film): saglayici kimligi ad + yille tutuyor mu, tutmuyorsa TMDb'de emin olunan bir
+    /// kayit var mi (<see cref="TmdbTitles.MatchAsync"/>). Donus: kimlik = klasore bu yazilir; bos = emin olunan eslesme
+    /// yok (kimlik yazilmaz, kilitli nfo); null = karar yok, eski davranis (TMDb'ye ulasilamadi ya da Jellyfin'in mevcut
+    /// eslesmesi zaten dogru, klasor degismesin). Sonuc bir kez alinip manifest'e yazilir (eslesmeyenler 30 gunde bir,
+    /// saglayici kimligi degisince yeniden denetlenir).
     /// </summary>
-    private void WriteLockedNfo(string dir, string title, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating) info, RunState run)
+    private async Task<string?> DecideMatchAsync(bool tv, string key, string name, string? year, string? providerTmdbRaw, string currentPath, RunState run, CancellationToken ct)
     {
-        var file = Path.Combine(dir, NfoName);
+        var providerTmdb = long.TryParse(providerTmdbRaw, out var p) && p > 0 ? p.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        if (run.Manifest.SeriesMatches.TryGetValue(key, out var cached)
+            && cached.Split('\t') is { Length: 3 } c && c[0] == providerTmdb
+            && (c[1].Length > 0 || (DateTime.TryParse(c[2], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when)
+                                    && (DateTime.UtcNow - when).TotalDays < UnmatchedRecheckDays)))
+        {
+            run.SeriesMatches[key] = cached;
+            return c[1].StartsWith('=') ? null : c[1];
+        }
+
+        if (_tmdb is not { Available: true, Failed: false } || run.MatchChecks >= MaxMatchChecks)
+        {
+            return null;
+        }
+
+        try
+        {
+            run.MatchChecks++;
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var (decided, id) = await _tmdb.MatchAsync(tv, name, year, providerTmdb, ct).ConfigureAwait(false);
+            if (!decided)
+            {
+                return null;
+            }
+
+            // Saglayici kimlik vermemisse ve Jellyfin mevcut klasoru zaten eslestirdiyse: Jellyfin'in kimligi ayni ya da
+            // ayni kurallarla dogrulaniyorsa klasor degismez, kilitlenmez ("=kimlik").
+            if (providerTmdb.Length == 0
+                && _libraryManager.FindByPath(currentPath, tv) is { } current
+                && current.ProviderIds.TryGetValue("Tmdb", out var jf) && long.TryParse(jf, out var jfId) && jfId > 0)
+            {
+                var keep = id == jf;
+                if (!keep && id == null)
+                {
+                    var check = await _tmdb.MatchAsync(tv, name, year, jf, ct).ConfigureAwait(false);
+                    if (!check.Decided)
+                    {
+                        return null;
+                    }
+
+                    keep = check.Id == jf;
+                }
+
+                if (keep)
+                {
+                    run.SeriesMatches[key] = providerTmdb + "\t=" + jf + "\t" + today;
+                    return null;
+                }
+            }
+
+            if (id == null)
+            {
+                run.MatchUnmatched++;
+                if (providerTmdb.Length > 0)
+                {
+                    run.MatchRejected++;
+                    _logger.LogInformation("Xtream STRM: {Name} saglayici TMDb {Id} tutmuyor, emin olunan eslesme yok", name, providerTmdb);
+                }
+            }
+            else if (id != providerTmdb)
+            {
+                _logger.LogInformation("Xtream STRM: {Name} -> TMDb {Id} (saglayici: {Old})", name, id, providerTmdb.Length > 0 ? providerTmdb : "-");
+            }
+
+            run.SeriesMatches[key] = providerTmdb + "\t" + (id ?? string.Empty) + "\t" + today;
+            return id ?? string.Empty;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug("Xtream STRM: {Name} icin TMDb eslesmesi denetlenemedi: {Error}", name, ex.Message);
+            return null;
+        }
+    }
+
+    private void LogMatchStats(string kind, RunState run)
+    {
+        if (run.MatchChecks > 0)
+        {
+            _logger.LogInformation(
+                "Xtream STRM: {Kind} eslesme denetimi: {Asked} TMDb sorgusu, {Unmatched} icerikte emin olunan eslesme yok ({Rejected} yanlis saglayici kimligi)",
+                kind,
+                run.MatchChecks,
+                run.MatchUnmatched,
+                run.MatchRejected);
+        }
+
+        (run.MatchChecks, run.MatchUnmatched, run.MatchRejected) = (0, 0, 0);
+    }
+
+    /// <summary>
+    /// TMDb'de karsiligi bulunamayan dizi (dir/tvshow.nfo) ya da film (film.strm yanina film.nfo) icin kilitli nfo:
+    /// Jellyfin internetten bilgi aramaz (alakasiz kayda baglanmaz); ad, yil, aciklama ve afis saglayicidan gelir.
+    /// Kullanicinin ya da Jellyfin'in yazdigi nfo'ya (eklenti isareti yoksa) dokunulmaz.
+    /// </summary>
+    private void WriteLockedNfo(string file, bool tv, string title, string? year, string? plot, string? rating, string? cover, RunState run)
+    {
         try
         {
             if (File.Exists(file) && !File.ReadAllText(file).Contains(NfoMarker, StringComparison.Ordinal))
@@ -817,34 +878,35 @@ public class XtreamSyncTask : IScheduledTask
                 return;
             }
 
+            var root = tv ? "tvshow" : "movie";
             static string X(string? v) => System.Security.SecurityElement.Escape(v?.Trim() ?? string.Empty);
             var sb = new StringBuilder();
             sb.Append("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>\n");
             sb.Append(NfoMarker).Append('\n');
-            sb.Append("<tvshow>\n");
+            sb.Append('<').Append(root).Append(">\n");
             sb.Append("  <title>").Append(X(title)).Append("</title>\n");
-            if (!string.IsNullOrWhiteSpace(info.Plot))
+            if (!string.IsNullOrWhiteSpace(plot))
             {
-                sb.Append("  <plot>").Append(X(info.Plot)).Append("</plot>\n");
+                sb.Append("  <plot>").Append(X(plot)).Append("</plot>\n");
             }
 
-            if (ParseYear(info.Year) is { } y)
+            if (ParseYear(year) is { } y)
             {
                 sb.Append("  <year>").Append(y.ToString(CultureInfo.InvariantCulture)).Append("</year>\n");
             }
 
-            if (ParseRating(info.Rating) is { } r)
+            if (ParseRating(rating) is { } r)
             {
                 sb.Append("  <rating>").Append(r.ToString("0.#", CultureInfo.InvariantCulture)).Append("</rating>\n");
             }
 
-            if (Uri.TryCreate(info.Cover?.Trim(), UriKind.Absolute, out var cover) && (cover.Scheme == Uri.UriSchemeHttp || cover.Scheme == Uri.UriSchemeHttps))
+            if (Uri.TryCreate(cover?.Trim(), UriKind.Absolute, out var img) && (img.Scheme == Uri.UriSchemeHttp || img.Scheme == Uri.UriSchemeHttps))
             {
-                sb.Append("  <thumb aspect=\"poster\">").Append(X(cover.ToString())).Append("</thumb>\n");
+                sb.Append("  <thumb aspect=\"poster\">").Append(X(img.ToString())).Append("</thumb>\n");
             }
 
             sb.Append("  <lockdata>true</lockdata>\n");
-            sb.Append("</tvshow>");
+            sb.Append("</").Append(root).Append('>');
             WriteIfChanged(file, sb.ToString());
             run.Desired.Add(file);
         }
@@ -1091,7 +1153,7 @@ public class XtreamSyncTask : IScheduledTask
                             // TMDb'de emin olunan eslesme yok: Jellyfin'in kendi aramasi da kapatilir (yanlis diziye baglanmasin).
                             if (info.Tmdb == null && imdb == null)
                             {
-                                WriteLockedNfo(dir, displayTitle, info, run);
+                                WriteLockedNfo(Path.Combine(dir, NfoName), true, displayTitle, info.Year, info.Plot, info.Rating, info.Cover, run);
                             }
                         }
                     }
@@ -1168,7 +1230,7 @@ public class XtreamSyncTask : IScheduledTask
 
             // Eklentinin yazdigi kilitli tvshow.nfo (dizi artik eslesiyor ya da kaldirildi); Jellyfin ya da kullanici
             // dosyayi degistirdiyse (isaret yoksa) dokunulmaz.
-            if (file.EndsWith(NfoName, StringComparison.OrdinalIgnoreCase))
+            if (file.EndsWith(".nfo", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {
@@ -1421,6 +1483,12 @@ public class XtreamSyncTask : IScheduledTask
         public Dictionary<string, string> DisplayNames { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, string> SeriesMatches { get; } = new(StringComparer.Ordinal);
+
+        public int MatchChecks { get; set; }
+
+        public int MatchUnmatched { get; set; }
+
+        public int MatchRejected { get; set; }
 
         public int GluedLookups { get; set; }
 

@@ -67,6 +67,30 @@ public static partial class Naming
         return (baseName, folder);
     }
 
+    [GeneratedRegex(@"^(.*\p{L})((?:19|20)\d{2})$")]
+    private static partial Regex GluedYearRegex();
+
+    /// <summary>
+    /// Yili ada bitisik yazilmis adi ayirir: "Rio2011" -> ("Rio", "2011"). Saglayici yili varsa en fazla 1 farkli
+    /// olmali (or. "Blade2049" yil 2017 ise ayrilmaz); gelecekteki yillar ayrilmaz.
+    /// </summary>
+    public static (string Name, string? Year) SplitGluedYear(string name, string? year)
+    {
+        var m = GluedYearRegex().Match(name.Trim());
+        if (!m.Success || !int.TryParse(m.Groups[2].Value, out var y) || y > DateTime.UtcNow.Year + 1)
+        {
+            return (name, year);
+        }
+
+        if (NormalizeYear(year) is { } known && int.TryParse(known, out var k) && Math.Abs(k - y) > 1)
+        {
+            return (name, year);
+        }
+
+        var title = m.Groups[1].Value.TrimEnd();
+        return title.Count(char.IsLetter) < 2 ? (name, year) : (title, NormalizeYear(year) ?? m.Groups[2].Value);
+    }
+
     [GeneratedRegex(@"^tt\d{6,10}$")]
     private static partial Regex ImdbRegex();
 

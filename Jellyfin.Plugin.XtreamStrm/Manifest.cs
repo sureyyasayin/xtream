@@ -27,7 +27,7 @@ public class Manifest
     public Dictionary<string, string> TmdbTitles { get; set; } = new();
 
     /// <summary>
-    /// dizi adi -> "saglayici tmdb\tkarar\ttarih" (TMDb eslesme denetimi). karar: emin olunan TMDb kimligi ya da bos
+    /// dizi adi ya da "movie:"+stream_id -> "saglayici tmdb\tkarar\ttarih" (TMDb eslesme denetimi; "=kimlik": Jellyfin eslesmesi dogru, klasor degismez). karar: emin olunan TMDb kimligi ya da bos
     /// (TMDb'de emin olunan eslesme yok; 30 gun sonra yeniden sorulur). Saglayici kimligi degisirse yeniden denetlenir.
     /// </summary>
     public Dictionary<string, string> SeriesMatches { get; set; } = new();
