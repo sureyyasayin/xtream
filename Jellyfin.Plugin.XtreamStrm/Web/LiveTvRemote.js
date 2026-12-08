@@ -22,6 +22,52 @@
 
     var cfg = window.__xtreamLiveRemoteCfg || { remote: true, arrows: true, libraryCard: true };
 
+    // LG webOS uygulamasi kendini "uzak video oynatamaz" diye tanitir (NativeShell.AppHost.supports
+    // 'remotevideo' icin false doner). Jellyfin bu yuzden Xtream (.strm / kanal) adresini oynaticiya
+    // vermez, yayini /Videos/{id}/stream ile sunucu uzerinden aktarir; Jellyfin kapaninca yayin kesilir.
+    // Burada 'remotevideo' destegi eklenir: oynatici saglayici adresini kendisi acar.
+    // webOS uygulamasi NativeShell'i sayfa yuklendikten sonra ekledigi icin atama yakalanir.
+    function enableRemoteVideo() {
+        function patch(shell) {
+            var host = shell && shell.AppHost;
+            if (!host || typeof host.supports !== 'function' || host.supports.__xtream) {
+                return;
+            }
+            var original = host.supports;
+            var wrapped = function (command) {
+                if (command && String(command).toLowerCase() === 'remotevideo') {
+                    return true;
+                }
+                return original.apply(this, arguments);
+            };
+            wrapped.__xtream = true;
+            host.supports = wrapped;
+        }
+
+        try {
+            if (window.NativeShell) {
+                patch(window.NativeShell);
+                return;
+            }
+            var current;
+            Object.defineProperty(window, 'NativeShell', {
+                configurable: true,
+                enumerable: true,
+                get: function () { return current; },
+                set: function (value) {
+                    current = value;
+                    patch(value);
+                }
+            });
+        } catch (e) {
+            // Tarayici izin vermezse eski davranis surer.
+        }
+    }
+
+    if (cfg.remoteVideo !== false) {
+        enableRemoteVideo();
+    }
+
     var ZAP_DELAY = 650;
     var DIGIT_DELAY = 1600;
     var CHANNEL_CACHE_MS = 10 * 60 * 1000;

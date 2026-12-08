@@ -69,6 +69,15 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LiveRemoteArrows { get; set; } = true;
 
     /// <summary>
+    /// TV uygulamalari (LG webOS) Xtream film, dizi ve kanallari Jellyfin uzerinden degil,
+    /// dogrudan saglayicidan acsin. webOS uygulamasi kendini "uzak video oynatamaz" diye
+    /// tanittigi icin Jellyfin bu ogeleri sunucu uzerinden aktarir (panelde yine "Dogrudan
+    /// oynatma" yazar); Jellyfin kapaninca yayin da kesilir. Web istemcisine eklenen betik
+    /// bu ozelligi acar.
+    /// </summary>
+    public bool TvDirectPlay { get; set; } = true;
+
+    /// <summary>
     /// Xtream istekleri arasindaki bekleme (ms). Cogu saglayici dakikada ~30 istekten
     /// sonra gecici olarak 404 dondurur; 2500 ms dakikada 24 istek eder.
     /// </summary>
