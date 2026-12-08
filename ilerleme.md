@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.9.0 | 08.12.2026 | Canlı TV'de art arda yeniden deneme koruması |
 | 1.5.8.0 | 08.12.2026 | " - " ile ek parçalı film adları TMDb'de parça parça aranır |
 | 1.5.7.0 | 08.12.2026 | Latin dışı adlar TMDb'den (Türkçe/İngilizce), yanlış eşleşme düzeltmesi, Jellyfin'de görünen ad |
 | 1.5.6.0 | 08.12.2026 | LG TV'de film/dizi/kanal doğrudan sağlayıcıdan |
@@ -30,6 +31,12 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - filebrowser konteynerinin sağlık denetimi (healthcheck) düzeltildi.
 - tailscale konteyneri durduruldu.
 - Film/dizi açıklamalarının Türkçe çevirisi ayarlandı.
+
+## 1.5.9.0 — Canlı TV yeniden deneme koruması
+
+- 08.12.2026 19:15'te kanal açılamayınca oynatıcı 4 dakikada 234 kez yeniden denedi; sağlayıcı (Cloudflare) canlı yayınlara 403 vermeye başladı, hesap ise açıktı.
+- Eklentinin yayın ucu artık canlı `.ts` kanal açma isteklerini sayar: bir kanal 30 sn'de 6'dan, toplamda 60 sn'de 15'ten fazla açılmak istenirse 90 sn sağlayıcıya gitmeden 503 döner; sunucu üzerinden aktarmada sağlayıcı reddederse 3 dk beklenir.
+- Ayar: **"Kanal açılamayınca art arda yeniden denemeyi durdur"** (`LiveRetryGuard`, varsayılan açık).
 
 ## 1.5.6.0 — LG TV'de doğrudan oynatma
 
