@@ -85,6 +85,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>"TR: ", "[4K] " gibi on ekleri isimden temizle.</summary>
     public bool StripPrefixes { get; set; } = true;
 
+    /// <summary>
+    /// Saglayicidaki adi Latin disi alfabeyle yazilmis film ve dizilerin (or. "Поводир", "혼숨") klasorunu
+    /// Jellyfin'in buldugu Turkce ya da Ingilizce adla adlandir.
+    /// </summary>
+    public bool PreferLatinTitles { get; set; } = true;
+
     /// <summary>Senkronizasyon bitince kutuphane taramasi baslat.</summary>
     public bool ScanLibraryAfterSync { get; set; } = true;
 }

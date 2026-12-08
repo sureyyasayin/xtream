@@ -152,6 +152,10 @@
                     <span>İsimlerdeki "TR: ", "[4K] " gibi ön ekleri temizle</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsPreferLatin" type="checkbox" is="emby-checkbox" />
+                    <span>Adı Latin dışı alfabeyle yazılmış film ve dizilere (Kiril, Korece, Çince...) Türkçe ya da İngilizce adlarıyla klasör aç</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsScan" type="checkbox" is="emby-checkbox" />
                     <span>Senkronizasyon bitince kütüphaneyi tara</span>
                 </label>
@@ -225,6 +229,7 @@
                     $(page, '#xsSyncSeries').checked = !!c.SyncSeries;
                     $(page, '#xsRemoveOrphans').checked = !!c.RemoveOrphans;
                     $(page, '#xsStripPrefixes').checked = !!c.StripPrefixes;
+                    $(page, '#xsPreferLatin').checked = c.PreferLatinTitles !== false;
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
                     $(page, '#xsRequestDelay').value = c.RequestDelayMs || 2500;
                     selected.xsMovieCats = (c.MovieCategoryIds || []).map(String);
@@ -261,6 +266,7 @@
                     c.SyncSeries = $(page, '#xsSyncSeries').checked;
                     c.RemoveOrphans = $(page, '#xsRemoveOrphans').checked;
                     c.StripPrefixes = $(page, '#xsStripPrefixes').checked;
+                    c.PreferLatinTitles = $(page, '#xsPreferLatin').checked;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
                     c.RequestDelayMs = Math.max(300, parseInt($(page, '#xsRequestDelay').value, 10) || 2500);
                     c.MovieCategoryIds = selected.xsMovieCats = checkedIds(page, 'xsMovieCats');
