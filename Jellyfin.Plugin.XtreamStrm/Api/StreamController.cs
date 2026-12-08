@@ -62,6 +62,24 @@ public partial class StreamController : ControllerBase
             return NotFound();
         }
 
+        // Canli yayin art arda cok sik isteniyorsa saglayiciya gidilmez (saglayici ev IP'sini engellemesin).
+        // m3u8 listesi oynatma boyunca birkac saniyede bir yeniden istendigi icin yalnizca tek baglantili
+        // (.ts gibi) yayinlar sayilir.
+        var guardLive = kind == "live" && cfg.LiveRetryGuard && !ext.Equals("m3u8", StringComparison.OrdinalIgnoreCase);
+        if (guardLive && HttpMethods.IsGet(Request.Method)
+            && LiveRetryGuard.TryOpen(id, out var justBlocked) is { } wait)
+        {
+            if (justBlocked)
+            {
+                _logger.LogWarning(
+                    "Xtream STRM: canli yayin kisa surede cok sik istendi; saglayici engellemesin diye {Seconds} sn yeni istek gonderilmeyecek.",
+                    (int)wait.TotalSeconds);
+            }
+
+            Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
         // Film saglayicida bos geliyorsa ayni filmin baska bir kopyasi acilir.
         if (kind == "movie")
         {
@@ -81,11 +99,11 @@ public partial class StreamController : ControllerBase
             return Redirect(target);
         }
 
-        return await ProxyAsync(target).ConfigureAwait(false);
+        return await ProxyAsync(target, guardLive).ConfigureAwait(false);
     }
 
     /// <summary>Yayini sunucu uzerinden aktarir; sifre hicbir oynaticiya ulasmaz.</summary>
-    private async Task<ActionResult> ProxyAsync(string target)
+    private async Task<ActionResult> ProxyAsync(string target, bool guardLive)
     {
         var ct = HttpContext.RequestAborted;
         var http = _httpClientFactory.CreateClient();
@@ -113,6 +131,12 @@ public partial class StreamController : ControllerBase
 
         using (resp)
         {
+            if (guardLive && LiveRetryGuard.IsRefusal((int)resp.StatusCode))
+            {
+                LiveRetryGuard.Refused();
+                _logger.LogWarning("Xtream STRM: saglayici canli yayini reddetti ({Status}); 3 dk yeniden denenmeyecek.", (int)resp.StatusCode);
+            }
+
             Response.StatusCode = (int)resp.StatusCode;
             foreach (var name in ForwardedResponseHeaders)
             {

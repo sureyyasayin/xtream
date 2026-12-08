@@ -34,6 +34,7 @@ public class WebClientInjectionStartupFilter : IStartupFilter
         {
             app.UseMiddleware<WebClientInjectionMiddleware>();
             app.UseMiddleware<LiveTvZapMiddleware>();
+            app.UseMiddleware<LiveTvFailureMiddleware>();
             next(app);
         };
     }

@@ -171,7 +171,7 @@ public partial class LiveTvZapMiddleware
     }
 
     /// <summary>Canli TV kanali ya da "Xtream Canli TV" klasor gorunumundeki bir kanal mi.</summary>
-    private static bool IsLive(BaseItem? item, ILibraryManager libraryManager)
+    internal static bool IsLive(BaseItem? item, ILibraryManager libraryManager)
     {
         if (item is LiveTvChannel)
         {

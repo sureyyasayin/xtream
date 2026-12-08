@@ -50,6 +50,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool LiveDirectPlay { get; set; } = true;
 
+    /// <summary>
+    /// Canli yayin kisa surede cok sik acilmak istenirse (yayin acilamayip oynatici art arda yeniden
+    /// denediginde) bir sure saglayiciya istek gonderme. Saglayici ev IP'sini engellemesin diye.
+    /// </summary>
+    public bool LiveRetryGuard { get; set; } = true;
+
     /// <summary>"Xtream Canli TV" kutusu (canli kanallar Xtream kategorilerine gore).</summary>
     public bool ShowLiveChannel { get; set; } = true;
 
