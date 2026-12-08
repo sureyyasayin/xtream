@@ -122,6 +122,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool SplitTitleSearch { get; set; } = true;
 
     /// <summary>
+    /// Dizilerde yalnizca emin olunan TMDb eslesmesi: saglayicinin TMDb kimligi ad + yille denetlenir, tutmazsa TMDb'de
+    /// aranir. Emin olunan eslesme yoksa klasore kimlik yazilmaz ve tvshow.nfo ile Jellyfin'in kendi aramasi kapatilir
+    /// (dizi saglayicinin adi, aciklamasi ve afisiyle gorunur; alakasiz bir diziye baglanmaz).
+    /// </summary>
+    public bool StrictSeriesMatch { get; set; } = true;
+
+    /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:
     /// dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, alinamazsa ad buyuk harflerden bolunur.
     /// </summary>

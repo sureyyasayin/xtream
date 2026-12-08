@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.10.0 | (yayınlanmadı) | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
 | 1.5.9.0 | 08.12.2026 | Canlı TV'de art arda yeniden deneme koruması |
 | 1.5.8.0 | 08.12.2026 | " - " ile ek parçalı film adları TMDb'de parça parça aranır |
 | 1.5.7.0 | 08.12.2026 | Latin dışı adlar TMDb'den (Türkçe/İngilizce), yanlış eşleşme düzeltmesi, Jellyfin'de görünen ad |
@@ -21,6 +22,17 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.10.0 — Eşleşmeyen dizilere yanlış kimlik yazılmaz (PR, yayınlanmadı)
+
+- Sorun: TMDb'de olmayan ~380 dizinin (çoğu kısa Çin/Kore dizisi) ~191'i alakasız dizilere bağlanmıştı (ör. `Kalbinin Son Atışı` → Sons of Anarchy, `Kurye Kral ve Mafya Kraliçesi` → Queen of the Night). İki kaynak: sağlayıcının denetlenmeden klasöre yazılan TMDb kimliği ve kimliksiz klasörde Jellyfin'in kendi gevşek TMDb araması (ilk sonucu alır).
+- Çözüm: senkronizasyonda, bölüm listesi açılmadan önce seçili kategorilerdeki her dizi TMDb'de denetlenir (`TmdbTitles.MatchAsync`). Sağlayıcı kimliği, kaydın adlarından biri (Türkçe, özgün, çeviriler, diğer adlar; aksan/noktalama yok sayılır, %85 benzerlik) tutuyorsa ve yıl en fazla 1 farklıysa kabul edilir; kaydın Türkçe çevirisi yoksa yılın birebir tutması yeter. Tutmazsa ad + yılla aranır (ilk 5 sonuç, aynı kurallar). Yıl bilinmiyorsa ad birebir tutmalı.
+- Emin olunan eşleşme yoksa klasöre kimlik yazılmaz ve `tvshow.nfo` (ad, yıl, açıklama, puan, afiş sağlayıcıdan; `<lockdata>true</lockdata>`) yazılır: Jellyfin internetten bilgi aramaz. Nfo'yu Jellyfin ya da kullanıcı değiştirirse (eklentinin işareti yoksa) dokunulmaz; dizi sonradan eşleşirse ya da ayar kapatılırsa eklentinin nfo'su silinir.
+- Kararlar `Manifest.SeriesMatches`'te saklanır (dizi başına bir kez; eşleşmeyenler 30 günde bir, sağlayıcı kimliği değişince yeniden). Sağlayıcı kimlik vermemişse ve Jellyfin mevcut klasörü zaten aynı kayıtla eşleştirmişse klasör adı değişmez. TMDb'ye ulaşılamazsa karar verilmez, eski davranış sürer.
+- Kilitli Latin adlar korunur: daha önce TMDb'den alınıp kaydedilen Latin adlar (`TmdbTitles`, `LatinTitles`) aynen kullanılır; eşleşmeyen dizide Latin ad için TMDb'de ya da (yanlış eşleşmiş olabilecek) kütüphane adında arama yapılmaz.
+- Yeni ayar: **Dizileri yalnızca TMDb'de emin olunan kayda bağla** (`StrictSeriesMatch`, varsayılan açık).
+- Etki: sağlayıcı kimliği reddedilen dizilerin klasör adı değişir (`[tmdbid-…]` kalkar), Jellyfin bunları yeni dizi olarak tarar. İlk senkronizasyonda her dizi için 1–5 TMDb isteği (sonra önbellekten).
+- Test: derleme (.NET 10, uyarısız); ad karşılaştırma birim denemesi (`Kalbinin Son Atışı` ≠ `Sons of Anarchy`, `BORU` = `Börü`, `Kuruluş Osman` = `Kuruluş: Osman`, yıl 2024 ≠ 2008). Sunucuda gerçek senkronizasyonla doğrulanacak.
 
 ## 08.12.2026 — Sunucu tarafı değişiklikler (eklenti dışı)
 

@@ -26,6 +26,12 @@ public class Manifest
     /// <summary>film stream_id ya da "series:dizi adi" -> "ad\ttmdb" (Latin disi adli icerigin TMDb'den alinan adi; bos = TMDb'de yok).</summary>
     public Dictionary<string, string> TmdbTitles { get; set; } = new();
 
+    /// <summary>
+    /// dizi adi -> "saglayici tmdb\tkarar\ttarih" (TMDb eslesme denetimi). karar: emin olunan TMDb kimligi ya da bos
+    /// (TMDb'de emin olunan eslesme yok; 30 gun sonra yeniden sorulur). Saglayici kimligi degisirse yeniden denetlenir.
+    /// </summary>
+    public Dictionary<string, string> SeriesMatches { get; set; } = new();
+
     /// <summary>.strm dosyasi (film) ya da dizi klasoru -> Jellyfin'de gorunecek ad (Latin disi adlar icin).</summary>
     public Dictionary<string, string> DisplayNames { get; set; } = new();
 

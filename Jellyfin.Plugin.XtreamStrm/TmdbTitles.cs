@@ -75,6 +75,15 @@ public sealed partial class TmdbTitles
         return byId is { } b ? await PickAsync(kind, b, tv, ct).ConfigureAwait(false) : null;
     }
 
+    /// <summary>Bilinen (denetlenmis) TMDb kimliginin Latin alfabeli adi (Turkce, yoksa Ingilizce, yoksa ozgun).</summary>
+    public async Task<(string Title, string TmdbId)?> TitleForIdAsync(bool tv, string tmdbId, CancellationToken ct)
+    {
+        var kind = tv ? "tv" : "movie";
+        return await GetAsync(kind + "/" + tmdbId + "?language=tr-TR", ct).ConfigureAwait(false) is { } d
+            ? await PickAsync(kind, d, tv, ct).ConfigureAwait(false)
+            : null;
+    }
+
     /// <summary>
     /// Adinda " - " ile eklenmis parca olan film/dizinin TMDb kimligi (or. "Dune - Çöl Gezegeni - Bölüm Bir (2021)",
     /// "Çılgın Sürücü - Stuber"). Sirayla "A: B", ilk parca, son parca ve aradaki parcalar aranir; yil varsa
@@ -122,6 +131,244 @@ public sealed partial class TmdbTitles
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Dizi/film icin emin olunan TMDb kimligi. Saglayicinin kimligi once denetlenir: TMDb kaydinin adlarindan
+    /// biri (Turkce, ozgun, ceviriler, diger adlar) saglayici adiyla ayni ya da cok yakin olmali ve yil en fazla
+    /// 1 farkli olmali. Tutmazsa ad + yille aranir (ilk 5 sonuc, ayni kurallarla). Hicbiri tutmazsa Id = null.
+    /// Decided = false: TMDb'ye sorulamadi (anahtar yok ya da ulasilamadi); karar sonraki senkronizasyona kalir.
+    /// </summary>
+    public async Task<(bool Decided, string? Id)> MatchAsync(bool tv, string name, string? year, string? providerId, CancellationToken ct)
+    {
+        if (_apiKey == null || Failed)
+        {
+            return (false, null);
+        }
+
+        var kind = tv ? "tv" : "movie";
+        var query = TrailingYear().Replace(name, string.Empty).Trim();
+        var q = Fold(query);
+        var y = int.TryParse(Naming.NormalizeYear(year), NumberStyles.Integer, CultureInfo.InvariantCulture, out var yy) ? yy : (int?)null;
+        if (q.Count(char.IsLetter) < 2)
+        {
+            return (true, null);
+        }
+
+        const string Extra = "&append_to_response=translations,alternative_titles";
+        if (long.TryParse(providerId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
+        {
+            var rec = await GetAsync(kind + "/" + pid.ToString(CultureInfo.InvariantCulture) + "?language=tr-TR" + Extra, ct).ConfigureAwait(false);
+            if (Failed)
+            {
+                return (false, null);
+            }
+
+            if (rec is { } r && YearOk(r, tv, y, true))
+            {
+                if (NamesMatch(AllNames(r, tv), q, y == null))
+                {
+                    return (true, pid.ToString(CultureInfo.InvariantCulture));
+                }
+
+                // TMDb'de Turkce cevirisi olmayan kayitta Turkce saglayici adi karsilastirilamaz: yil birebir tutuyorsa kabul.
+                if (y != null && RecordYear(r, tv) == y && !HasTurkishName(r, tv))
+                {
+                    return (true, pid.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        var seen = new HashSet<long>();
+        var details = 0;
+        foreach (var yearParam in y == null ? new[] { string.Empty } : new[] { (tv ? "&first_air_date_year=" : "&year=") + y, string.Empty })
+        {
+            var res = await GetAsync("search/" + kind + "?language=tr-TR&query=" + Uri.EscapeDataString(query) + yearParam, ct).ConfigureAwait(false);
+            if (Failed)
+            {
+                return (false, null);
+            }
+
+            if (res is not { } list || !list.TryGetProperty("results", out var items) || items.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var item in items.EnumerateArray().Take(5))
+            {
+                if (!item.TryGetProperty("id", out var idEl) || !idEl.TryGetInt64(out var id) || id <= 0 || !seen.Add(id)
+                    || !YearOk(item, tv, y, false))
+                {
+                    continue;
+                }
+
+                if (NamesMatch(SearchNames(item, tv), q, y == null))
+                {
+                    return (true, id.ToString(CultureInfo.InvariantCulture));
+                }
+
+                // Arama sonucunda yalnizca Turkce/ozgun ad var; Ingilizce ya da baska adlar icin kayda bakilir (en fazla 3 kez).
+                if (details++ < 3)
+                {
+                    var rec = await GetAsync(kind + "/" + id.ToString(CultureInfo.InvariantCulture) + "?language=tr-TR" + Extra, ct).ConfigureAwait(false);
+                    if (Failed)
+                    {
+                        return (false, null);
+                    }
+
+                    if (rec is { } r && NamesMatch(AllNames(r, tv), q, y == null))
+                    {
+                        return (true, id.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        return (true, null);
+    }
+
+    private static IEnumerable<string> SearchNames(JsonElement item, bool tv)
+    {
+        foreach (var key in tv ? new[] { "name", "original_name" } : new[] { "title", "original_title" })
+        {
+            if (Str(item, key) is { Length: > 0 } n)
+            {
+                yield return n;
+            }
+        }
+    }
+
+    /// <summary>Kaydin tum adlari: Turkce, ozgun, ceviriler ve diger adlar.</summary>
+    private static IEnumerable<string> AllNames(JsonElement rec, bool tv)
+    {
+        foreach (var n in SearchNames(rec, tv))
+        {
+            yield return n;
+        }
+
+        if (rec.TryGetProperty("translations", out var tr) && tr.TryGetProperty("translations", out var trs) && trs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var t in trs.EnumerateArray())
+            {
+                if (t.TryGetProperty("data", out var data) && Str(data, tv ? "name" : "title") is { Length: > 0 } n)
+                {
+                    yield return n;
+                }
+            }
+        }
+
+        if (rec.TryGetProperty("alternative_titles", out var alt)
+            && (alt.TryGetProperty("results", out var alts) || alt.TryGetProperty("titles", out alts)) && alts.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var a in alts.EnumerateArray())
+            {
+                if (Str(a, "title") is { Length: > 0 } n)
+                {
+                    yield return n;
+                }
+            }
+        }
+    }
+
+    private static bool HasTurkishName(JsonElement rec, bool tv)
+    {
+        if (rec.TryGetProperty("translations", out var tr) && tr.TryGetProperty("translations", out var trs) && trs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var t in trs.EnumerateArray())
+            {
+                if (Str(t, "iso_639_1") == "tr" && t.TryGetProperty("data", out var data) && Str(data, tv ? "name" : "title") is { Length: > 0 })
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static int? RecordYear(JsonElement item, bool tv) =>
+        Str(item, tv ? "first_air_date" : "release_date") is { Length: >= 4 } d
+        && int.TryParse(d.AsSpan(0, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) ? y : null;
+
+    /// <summary>Yil en fazla 1 farkli olmali. Saglayici yili bilinmiyorsa her yil kabul (ad o zaman birebir tutmali).</summary>
+    private static bool YearOk(JsonElement item, bool tv, int? year, bool allowUnknown)
+    {
+        if (year == null)
+        {
+            return true;
+        }
+
+        var ry = RecordYear(item, tv);
+        return ry == null ? allowUnknown : Math.Abs(ry.Value - year.Value) <= 1;
+    }
+
+    /// <summary>Adlardan biri aranan adla ayni ya da (exact degilse) cok yakin mi (%85 benzerlik, kisa adlarda birebir).</summary>
+    private static bool NamesMatch(IEnumerable<string> names, string foldedQuery, bool exact)
+    {
+        foreach (var name in names)
+        {
+            var n = Fold(TrailingYear().Replace(name, string.Empty));
+            if (n.Length == 0)
+            {
+                continue;
+            }
+
+            if (n == foldedQuery)
+            {
+                return true;
+            }
+
+            if (!exact && Math.Min(n.Length, foldedQuery.Length) >= 6
+                && 1.0 - ((double)Levenshtein(n, foldedQuery) / Math.Max(n.Length, foldedQuery.Length)) >= 0.85)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Karsilastirma icin ad: aksanlar ve noktalama atilir, kucuk harf (ı -> i, "Börü" = "BORU").</summary>
+    internal static string Fold(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in s.Normalize(NormalizationForm.FormKD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            if (char.IsLetterOrDigit(c))
+            {
+                sb.Append(c == 'ı' || c == 'İ' ? 'i' : char.ToLowerInvariant(c));
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static int Levenshtein(string a, string b)
+    {
+        var prev = new int[b.Length + 1];
+        var cur = new int[b.Length + 1];
+        for (var j = 0; j <= b.Length; j++)
+        {
+            prev[j] = j;
+        }
+
+        for (var i = 1; i <= a.Length; i++)
+        {
+            cur[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                cur[j] = Math.Min(Math.Min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            }
+
+            (prev, cur) = (cur, prev);
+        }
+
+        return prev[b.Length];
     }
 
     private static bool Similar(JsonElement item, bool tv, string normalizedQuery, bool loose)
