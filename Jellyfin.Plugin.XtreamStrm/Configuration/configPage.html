@@ -175,6 +175,10 @@
                     <span>Adında " - " ile ek parça olan filmleri (ör. "Çılgın Sürücü - Stuber") TMDb'de parça parça arayıp eşleştir</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsStrictSeries" type="checkbox" is="emby-checkbox" />
+                    <span>Dizileri yalnızca TMDb'de emin olunan kayda bağla: ad ve yıl tutmazsa kimlik yazma, dizi sağlayıcının adı, açıklaması ve afişiyle görünsün (TMDb'de olmayan diziler alakasız bir diziye bağlanmaz)</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
                     <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
                 </label>
@@ -259,6 +263,7 @@
                     $(page, '#xsStripPrefixes').checked = !!c.StripPrefixes;
                     $(page, '#xsPreferLatin').checked = c.PreferLatinTitles !== false;
                     $(page, '#xsSplitSearch').checked = c.SplitTitleSearch !== false;
+                    $(page, '#xsStrictSeries').checked = c.StrictSeriesMatch !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
@@ -302,6 +307,7 @@
                     c.StripPrefixes = $(page, '#xsStripPrefixes').checked;
                     c.PreferLatinTitles = $(page, '#xsPreferLatin').checked;
                     c.SplitTitleSearch = $(page, '#xsSplitSearch').checked;
+                    c.StrictSeriesMatch = $(page, '#xsStrictSeries').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
