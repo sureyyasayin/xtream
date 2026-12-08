@@ -35,6 +35,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - Çözüm: web istemcisine eklenen betik (`Web/LiveTvRemote.js`) uygulamaya uzak video desteğini açar; TV sağlayıcıya kendisi bağlanır, Jellyfin kapansa da oynatma sürer.
 - Yeni ayar: **"LG TV film, dizi ve kanalları doğrudan Xtream'den açsın"** (`TvDirectPlay`, varsayılan açık). Ayar değişince TV'de Jellyfin uygulaması yeniden açılmalı.
 - PR #4 ile geldi; yayınlandı ve sunucuya kuruldu.
+- LG TV'de test edildi: film oynarken Jellyfin kapatılıp açıldı, oynatma durmadı.
 
 ## 1.5.5.0 — Canlı TV doğrudan oynatma
 
@@ -102,4 +103,4 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ## Sıradaki / açık işler
 
-- LG TV'de Jellyfin yeniden başlarken film/dizi/kanal oynatmanın sürdüğünü doğrula (1.5.6.0).
+- Şu an açık iş yok.
