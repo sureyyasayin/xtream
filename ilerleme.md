@@ -1,0 +1,105 @@
+# İlerleme — Xtream STRM
+
+Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl kaynağı `manifest.json`'daki `changelog` alanıdır; burası daha okunur özetidir.
+
+| Sürüm | Tarih | Özet |
+|---|---|---|
+| 1.5.6.0 | 08.12.2026 | LG TV'de film/dizi/kanal doğrudan sağlayıcıdan |
+| 1.5.5.0 | 08.12.2026 | Canlı TV doğrudan oynatma |
+| 1.5.4.0 | 08.12.2026 | Bitişik yazılmış adların düzeltilmesi, elle ad düzeltmeleri |
+| 1.5.3.0 | 08.12.2026 | Latin dışı adlara Türkçe/Latin klasör adı |
+| 1.5.2.0 | 18.11.2026 | Farklı adlı yedek kopya, kutu öğeleri düz video |
+| 1.5.1.0 | 17.11.2026 | Kategori kartı tıklama düzeltmesi |
+| 1.5.0.0 | 17.11.2026 | Xtream kutuları, şifre gizliliği |
+| 1.4.0.0 | 17.11.2026 | Kumandayla kanal değiştirme |
+| 1.3.0.0 | 17.11.2026 | Toplu istek |
+| 1.2.0.0 | 17.11.2026 | Hız sınırına uyum |
+| 1.1.x | 16.11.2026 | Canlı TV, yeniden deneme, otomatik güncelleme |
+| 1.0.0.0 | 16.11.2026 | İlk sürüm |
+
+---
+
+## 08.12.2026 — Sunucu tarafı değişiklikler (eklenti dışı)
+
+- *arr yığını (Radarr, Sonarr) IPTV `.strm` klasörlerinden ayrıldı; indirilen medya ile Xtream kısayolları artık karışmıyor.
+- Otomatik indirme kapatıldı (istekler kendiliğinden indirmeye dönüşmüyor).
+- Bazarr Türkçe altyazı alacak şekilde ayarlandı.
+- Seerr içeriğin var olup olmadığını Jellyfin'den okuyor (IPTV'de olan film "mevcut" görünüyor).
+- filebrowser konteynerinin sağlık denetimi (healthcheck) düzeltildi.
+- tailscale konteyneri durduruldu.
+- Film/dizi açıklamalarının Türkçe çevirisi ayarlandı.
+
+## 1.5.6.0 — LG TV'de doğrudan oynatma
+
+- Sorun: LG webOS Jellyfin uygulaması kendini "uzak video oynatamaz" diye tanıttığı için Jellyfin Xtream film, dizi ve kanallarını sunucu üzerinden aktarıyordu (panelde yine "Doğrudan oynatma" yazıyor). Jellyfin kapanınca ya da yeniden başlayınca oynatma duruyordu.
+- Çözüm: web istemcisine eklenen betik (`Web/LiveTvRemote.js`) uygulamaya uzak video desteğini açar; TV sağlayıcıya kendisi bağlanır, Jellyfin kapansa da oynatma sürer.
+- Yeni ayar: **"LG TV film, dizi ve kanalları doğrudan Xtream'den açsın"** (`TvDirectPlay`, varsayılan açık). Ayar değişince TV'de Jellyfin uygulaması yeniden açılmalı.
+- PR #4 ile geldi; yayınlandı ve sunucuya kuruldu.
+
+## 1.5.5.0 — Canlı TV doğrudan oynatma
+
+- Kanal adresi oynatıcıya doğrudan verilir; Jellyfin kapansa ya da yeniden başlasa da izlenen kanal sürer.
+- Varsayılan açık (`LiveDirectPlay`). Açıkken Jellyfin akış paylaşımı kapalıdır: aynı kanalı izleyen her cihaz sağlayıcıya ayrı bağlanır (bağlantı sınırını etkiler).
+- Doğrudan oynatma için kanal sayısı 0 ve "Yayınları sunucu üzerinden aktar" kapalı olmalı.
+
+## 1.5.4.0 — Bitişik yazılmış adlar
+
+- Sağlayıcıda boşluksuz yazılmış adlar (ör. `AfterTruthDisinformationandtheCostofFakeNews`) düzeltilir.
+- Doğru ad ve TMDb kimliği Xtream film künyesinden (`get_vod_info`, yalnızca bu filmler için ve bir kez) alınır; künyede yoksa ad büyük harf/rakam sınırlarından bölünür.
+- Yeni ayar: **Elle ad düzeltmeleri** (`TitleFixes`). `sağlayıcıdaki ad = Doğru Ad tt1234567` yazılınca klasöre `[imdbid-…]` / `[tmdbid-…]` eklenir; Jellyfin bilgileri doğrudan kimlikle bulur.
+
+## 1.5.3.0 — Latin dışı adlar
+
+- Adı Kiril, Hangul, Çince vb. yazılmış film ve dizilerin klasörleri, Jellyfin'in kütüphanede bulduğu Türkçe ya da özgün Latin adla oluşur (ör. `Поводир (2014)` → `The Guide (2014)`).
+- Ad bir kez bulunup `Manifest`'te sabitlenir; eski klasör normal temizlikle kaldırılır. Xtream'e ek istek gitmez.
+- Yeni ayar: **Latin adları tercih et** (`PreferLatinTitles`, varsayılan açık).
+
+## 1.5.2.0
+
+- Sağlayıcıda boş gelen filmde farklı adla kayıtlı kopyalar da denenir (aynı TMDb kimliği; ör. *Ay Doğarken* / *Moonrise*).
+- Xtream Filmler / Diziler kutu öğeleri düz video ve klasör olarak oluşur: Jellyfin bunlar için TMDb/TheTVDB araması yapmaz, kütüphane taraması %94'te saatlerce beklemez. Eski türdeki kutu öğeleri bir kez temizlenir.
+
+## 1.5.1.0
+
+- Bilgisayarda Xtream Filmler / Diziler kategori kartının resmine tıklayınca açılmama sorunu düzeltildi; kutunun ana sayfasındaki kategori tıklamalarına artık dokunulmaz.
+
+## 1.5.0.0 — Xtream kutuları ve şifre gizliliği
+
+- Ana sayfada **Xtream Canlı TV / Filmler / Diziler** kutuları: Xtream kategorileri Xtream sırasıyla; her kutu ayarlardan ayrı açılıp kapatılır; kutudan tıklanınca kütüphanedeki film/dizi kartı açılır.
+- Canlı TV kanalları kategori bloklarıyla numaralanır; Kırmızı/Mavi ile kategori atlanır.
+- Şifre gizliliği: `.strm` dosyalarında kullanıcı adı/şifre yok (imzalı adres; isteğe bağlı sunucu üzerinden aktarma). İlk senkronizasyonda dosyalar bir kez yeniden yazıldı.
+- Sağlayıcıda boş gelen filmde aynı filmin başka kopyası açılır.
+- Yarıda kalan indirmeler 60 sn sonra kesilir.
+- Jellyfin 12.4 kanal kaydı düzeltmesi.
+- Aynı dönemde: MIT lisansı eklendi, README herkesin kurabileceği şekilde düzenlendi.
+
+## 1.4.0.0 — Kumandayla kanal değiştirme
+
+- LG webOS / tarayıcı: CH+/CH- ve Yukarı/Aşağı ile kanal geçişi, rakamla kanal seçimi, Yeşil ile önceki kanal.
+- Tek bağlantılı hesapta kanal geçişi (aynı cihazın önceki yayını önce kapatılır).
+- Hesap/adres değişince veritabanında kalan eski kanallar temizlenir. Kanallara sıra numarası.
+
+## 1.3.0.0 — Toplu istek
+
+- Filmler, diziler ve kanallar birkaç istekle alınır (diziler M3U listesinden); sağlayıcının hız sınırına takılmaz. Tüm istekler aynı bekleme/yeniden deneme mantığından geçer.
+
+## 1.2.0.0 — Hız sınırına uyum
+
+- İstekler arası ayarlanabilir bekleme (varsayılan 2,5 sn), 404 engelinde bekleyip yeniden deneme, uzun senkronizasyonda ara kayıt.
+
+## 1.1.0.0 – 1.1.3.0
+
+- **1.1.0.0:** Canlı TV. Seçilen Xtream canlı kategorileri Jellyfin Canlı TV'ye tuner olarak eklenir, EPG bağlanır.
+- **1.1.1.0:** Geçici Xtream hatalarında (404/429/5xx) yeniden deneme; tek kategori hatası tüm senkronizasyonu durdurmaz.
+- **1.1.2.0:** 404'te bekleyip yeniden denememe, seyrek istek; dizi aşamasında ilerleme; bağlantı testi hesap sorgusu reddedilse de çalışır.
+- **1.1.3.0:** Depo üzerinden otomatik güncelleme testi; `release.ps1`'e `-NoInstall`.
+
+## 1.0.0.0 — İlk sürüm
+
+- Kategori seçimi, film/dizi `.strm` senkronizasyonu, günlük zamanlanmış görev.
+
+---
+
+## Sıradaki / açık işler
+
+- LG TV'de Jellyfin yeniden başlarken film/dizi/kanal oynatmanın sürdüğünü doğrula (1.5.6.0).
