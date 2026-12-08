@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.8.0",
+        "changelog": "Adinda ' - ' ile ek parca olan ve TMDb kimligi bilinmeyen filmler (or. Dune - Col Gezegeni - Bolum Bir) TMDb'de parca parca aranir; bulunan kimlik klasor adina yazilir, Jellyfin dogru eslestirir. Jellyfin'in zaten eslestirdigi filmlere dokunulmaz. Ayar: Parca parca TMDb aramasi (varsayilan acik).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.8.0.zip",
+        "checksum": "759df7d8787446138a356201afc5ffa8",
+        "timestamp": "2026-12-08T14:13:55Z"
+      },
+      {
         "version": "1.5.7.0",
         "changelog": "Latin disi adli film ve diziler (Korece, Rusca, Cince...) TMDb'den Turkce, yoksa Ingilizce adla klasorlenir; saglayicinin yanlis TMDb kimligi ad ve yille aranip duzeltilir; taramadan sonra Jellyfin'de gorunen ad da bu adla degistirilir. Ayar: Latin adlari tercih et (varsayilan acik).",
         "targetAbi": "12.4.0.0",
