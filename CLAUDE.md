@@ -2,7 +2,7 @@
 
 Bu dosya, bu depoda çalışan Claude için kalıcı talimattır. Kullanıcıyla **Türkçe** konuş; kod yorumları, commit mesajları ve sürüm notları da Türkçe (ASCII, Türkçe karaktersiz) yazılır.
 
-Sürüm sürüm yapılan işler için: [ilerleme.md](ilerleme.md). Yeni bir sürüm çıkınca oraya da bölüm ekle.
+Sürüm sürüm yapılan işler için: [ilerleme.md](ilerleme.md). Belgeleri güncel tutma kuralı için aşağıdaki "Belgeler" bölümüne bak.
 
 ## Rolün
 
@@ -44,6 +44,8 @@ Eklenti hiçbir içerik listesi taşımaz/dağıtmaz; README'deki bu ifadeyi kor
 | `XtreamClient.cs` | `player_api.php` istemcisi. **Tüm istekler buradan geçer**: istekler arası bekleme (varsayılan 2500 ms), 404/429/5xx'te bekle-yeniden dene. Sağlayıcı dakikada ~30 istekten sonra boş 404 döner; toplu istek kullan, tek tek sorgu ekleme. |
 | `XtreamSyncTask.cs` | Zamanlanmış senkronizasyon (her gece 04:00). Film/dizi `.strm` yazma, yetim temizliği, kataloglar, canlı TV tetikleme. En büyük dosya. |
 | `Naming.cs` | Xtream adlarını Jellyfin klasör/dosya adına çevirir: önek temizliği, Latin dışı ad, bitişik ad bölme, elle ad düzeltmeleri, `[tmdbid-…]` / `[imdbid-…]`. |
+| `TmdbTitles.cs` | Latin dışı adlı film/dizilerin Türkçe (yoksa İngilizce) adını Jellyfin'in TMDb anahtarıyla doğrudan TMDb'den alır; sağlayıcının yanlış TMDb kimliğini ad + yılla arayıp düzeltir. Sonuç `Manifest`'e bir kez yazılır. |
+| `LatinNamePostScanTask.cs` | Kütüphane taramasından sonra bu film/dizilerin Jellyfin'de görünen adını Latin adla değiştirir ve "Ad" alanını kilitler (elle verilmiş ya da zaten Latin adlara dokunmaz). |
 | `Manifest.cs` | Eklentinin oluşturduğu dosyaların kaydı. **Temizlik yalnızca buradaki kayıtlara dokunur**; kullanıcının kendi dosyaları asla silinmez. Ayrıca dizi `last_modified` önbelleği ve sabitlenmiş Latin adlar. |
 | `StreamLinks.cs` + `Api/StreamController.cs` | İmzalı oynatma adresleri ve yönlendirme/aktarma ucu (oturumsuz; imza sunucuya özel `StreamSecret` ile). |
 | `MovieFallback.cs` | Sağlayıcıda boş gelen film için aynı ad+yıl ya da aynı TMDb kimlikli başka kopyayı bulur (10 dk önbellek). |
@@ -91,6 +93,15 @@ Notlar:
 - Jellyfin istemcileri: ağırlıkla **LG webOS** uygulaması ve tarayıcı. Özellikler önce LG TV'de düşünülmeli.
 - IPTV (`.strm`) klasörleri ile *arr yığınının indirdiği medya ayrı tutulur; Radarr/Sonarr IPTV klasörlerine yazmaz.
 - Şifreler, API anahtarları ve Xtream hesabı **bu depoya ve bu dosyaya yazılmaz** (`.env` gitignore'da). Gerekirse kullanıcıdan iste.
+
+## Belgeler: her zaman güncel
+
+`CLAUDE.md`, `ilerleme.md` ve `README.md` **her değişiklikte ve her sürümde** güncellenir; kod değişikliği belgeleri güncellenmeden bitmiş sayılmaz. Belge güncellemesi aynı PR'da (ya da yayın commit'inde) yer alır.
+
+- **ilerleme.md:** Her yeni sürüm için özet tabloya bir satır ve en üste bir bölüm (ne sorun vardı, ne yapıldı, yeni ayar ve varsayılanı, nasıl test edildi). Sunucuda yapılan eklenti dışı değişiklikler tarihli ayrı bölümde. "Sıradaki / açık işler" listesini güncel tut.
+- **README.md:** Kullanıcının göreceği her davranış ya da ayar değişikliği "Davranış" / "Ayarlar hakkında" bölümüne işlenir; kaldırılan ya da değişen davranışın eski anlatımı silinir. Kullanıcıya yönelik, sade Türkçe.
+- **CLAUDE.md:** Yeni dosya/sınıf eklenince mimari tablosuna, yayın akışı, sunucu, derleme ya da çalışma kuralları değişince ilgili bölüme işlenir. Kullanıcı yeni bir kural ya da tercih söylediğinde buraya yazılır.
+- PR açmadan önce üç dosyayı da gözden geçir; değişiklik gerekmiyorsa PR açıklamasında "belgeler güncel" diye belirt.
 
 ## Çalışma kuralları
 
