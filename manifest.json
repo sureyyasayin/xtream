@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.3.0",
+        "changelog": "Saglayicida adi Latin disi alfabeyle (Kiril, Hangul vb.) yazilmis film ve dizilerin klasorleri Jellyfin'deki Turkce ya da ozgun Latin adla olusur; ad sabit kalir, eski klasor temizlenir. Ayar: Latin adlari tercih et (varsayilan acik).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.3.0.zip",
+        "checksum": "ed9f4e51e805aef562147bef7c6b94f1",
+        "timestamp": "2026-12-08T11:36:26Z"
+      },
+      {
         "version": "1.5.2.0",
         "changelog": "Saglayicida bos gelen filmde farkli adla kayitli kopyalar da denenir (ayni TMDb kimligi; or. Ay Dogarken / Moonrise). Xtream Filmler / Diziler kutu ogeleri duz video ve klasor olarak olusur: Jellyfin bunlar icin TMDb/TheTVDB aramasi yapmaz, kutuphane taramasi %94'te saatlerce beklemez. Eski turdeki kutu ogeleri bir kez temizlenir.",
         "targetAbi": "12.4.0.0",
