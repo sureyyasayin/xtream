@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.5.0",
+        "changelog": "Canli TV dogrudan oynatma (varsayilan acik): kanal adresi oynaticiya dogrudan verilir, Jellyfin kapansa ya da yeniden baslasa da izlenen kanal surer. Bu acikken akis paylasimi kapalidir; ayni kanali izleyen her cihaz saglayiciya ayri baglanir.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.5.0.zip",
+        "checksum": "6e19688d3fc4233b7da980c33583401f",
+        "timestamp": "2026-12-08T12:24:49Z"
+      },
+      {
         "version": "1.5.4.0",
         "changelog": "Saglayicida bosluksuz bitisik yazilmis adlar (or. AfterTruthDisinformationandtheCostofFakeNews) duzeltilir: dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, yoksa ad buyuk harflerden bolunur. Ayarlara elle ad duzeltmeleri eklendi: 'ad = Dogru Ad tt1234567' yazilinca klasore IMDb/TMDb kimligi eklenir.",
         "targetAbi": "12.4.0.0",
