@@ -5,7 +5,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | Sürüm | Tarih | Özet |
 |---|---|---|
 | 1.5.11.0 | (yayınlanmadı) | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
-| 1.5.10.0 | (yayınlanmadı) | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
+| 1.5.10.0 | 08.12.2026 | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
 | 1.5.9.0 | 08.12.2026 | Canlı TV'de art arda yeniden deneme koruması |
 | 1.5.8.0 | 08.12.2026 | " - " ile ek parçalı film adları TMDb'de parça parça aranır |
 | 1.5.7.0 | 08.12.2026 | Latin dışı adlar TMDb'den (Türkçe/İngilizce), yanlış eşleşme düzeltmesi, Jellyfin'de görünen ad |
@@ -34,7 +34,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - Yeni ayar: **Filmleri yalnızca TMDb'de emin olunan kayda bağla** (`StrictMovieMatch`, varsayılan açık).
 - Test: derleme (.NET 10, uyarısız); `SplitGluedYear` denemesi (`Rio2011`, `Up2009`, `Klaus2019`, `Away2016` ayrıldı; `Blade2049` yıl 2017 ve `Blade Runner 2049` ayrılmadı).
 
-## 1.5.10.0 — Eşleşmeyen dizilere yanlış kimlik yazılmaz (PR, yayınlanmadı)
+## 1.5.10.0 — Eşleşmeyen dizilere yanlış kimlik yazılmaz
 
 - Sorun: TMDb'de olmayan ~380 dizinin (çoğu kısa Çin/Kore dizisi) ~191'i alakasız dizilere bağlanmıştı (ör. `Kalbinin Son Atışı` → Sons of Anarchy, `Kurye Kral ve Mafya Kraliçesi` → Queen of the Night). İki kaynak: sağlayıcının denetlenmeden klasöre yazılan TMDb kimliği ve kimliksiz klasörde Jellyfin'in kendi gevşek TMDb araması (ilk sonucu alır).
 - Çözüm: senkronizasyonda, bölüm listesi açılmadan önce seçili kategorilerdeki her dizi TMDb'de denetlenir (`TmdbTitles.MatchAsync`). Sağlayıcı kimliği, kaydın adlarından biri (Türkçe, özgün, çeviriler, diğer adlar; aksan/noktalama yok sayılır, %85 benzerlik) tutuyorsa ve yıl en fazla 1 farklıysa kabul edilir; kaydın Türkçe çevirisi yoksa yılın birebir tutması yeter. Tutmazsa ad + yılla aranır (ilk 5 sonuç, aynı kurallar). Yıl bilinmiyorsa ad birebir tutmalı.
@@ -44,6 +44,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - Yeni ayar: **Dizileri yalnızca TMDb'de emin olunan kayda bağla** (`StrictSeriesMatch`, varsayılan açık).
 - Etki: sağlayıcı kimliği reddedilen dizilerin klasör adı değişir (`[tmdbid-…]` kalkar), Jellyfin bunları yeni dizi olarak tarar. İlk senkronizasyonda her dizi için 1–5 TMDb isteği (sonra önbellekten).
 - Test: derleme (.NET 10, uyarısız); ad karşılaştırma birim denemesi (`Kalbinin Son Atışı` ≠ `Sons of Anarchy`, `BORU` = `Börü`, `Kuruluş Osman` = `Kuruluş: Osman`, yıl 2024 ≠ 2008). Sunucuda gerçek senkronizasyonla doğrulanacak.
+- PR #13 ile geldi; yayınlandı ve sunucuya kuruldu.
 
 ## 08.12.2026 — Sunucu tarafı değişiklikler (eklenti dışı)
 

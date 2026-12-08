@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.10.0",
+        "changelog": "Eşleşmeyen diziler yanlış diziye bağlanmaz: sağlayıcının TMDb kimliği ad ve yılla denetlenir, emin olunmazsa kimlik yazılmaz (varsayılan açık). Ayar: Dizileri yalnızca TMDb'de emin olunan kayda bağla.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.10.0.zip",
+        "checksum": "5b560842bb55066466ec3f627ae55946",
+        "timestamp": "2026-12-08T21:30:37Z"
+      },
+      {
         "version": "1.5.9.0",
         "changelog": "Canli TV'de art arda yeniden deneme korumasi (varsayilan acik): bir kanal 1 dakikada 3 kez acilamazsa 3 dakika yeniden denenmez, saglayici kanali kilitlemez; Xtream Canli TV kutusunda da cok sik acma engellenir. Ayar: Kanal acilamayinca art arda yeniden denemeyi durdur.",
         "targetAbi": "12.4.0.0",
