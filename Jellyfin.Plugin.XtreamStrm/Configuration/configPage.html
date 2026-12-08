@@ -90,6 +90,11 @@
                     <div class="fieldDescription" style="margin-bottom:1.5em;">Xtream hesabınızın bağlantı sınırını girin (0 = sınırsız). Kanallar senkronizasyondan sonra Jellyfin'in <b>Canlı TV</b> bölümünde görünür.</div>
                 </div>
                 <label class="checkboxContainer">
+                    <input id="xsLiveDirect" type="checkbox" is="emby-checkbox" />
+                    <span>Kanalları TV doğrudan Xtream'den açsın (Jellyfin kapansa da yayın sürer)</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Açıkken aynı kanalı izleyen her cihaz sağlayıcıya ayrı bağlanır. Bağlantı sınırınız düşükse bunu göz önünde bulundurun. Doğrudan oynatma için yukarıdaki kanal sayısı 0 ve "Yayınları sunucu üzerinden aktar" kapalı olmalı.</div>
+                <label class="checkboxContainer">
                     <input id="xsLiveRemote" type="checkbox" is="emby-checkbox" />
                     <span>Kumandayla kanal değiştirme (LG webOS uygulaması ve tarayıcı)</span>
                 </label>
@@ -250,6 +255,7 @@
                     $(page, '#xsLiveUseEpg').checked = !!c.LiveUseEpg;
                     $(page, '#xsLiveFormat').value = c.LiveFormat === 'm3u8' ? 'm3u8' : 'ts';
                     $(page, '#xsLiveTunerCount').value = c.LiveTunerCount || 0;
+                    $(page, '#xsLiveDirect').checked = c.LiveDirectPlay !== false;
                     $(page, '#xsLiveRemote').checked = c.LiveRemoteControl !== false;
                     $(page, '#xsLiveRemoteArrows').checked = c.LiveRemoteArrows !== false;
                     $(page, '#xsHideCreds').checked = c.HideCredentials !== false;
@@ -289,6 +295,7 @@
                     c.LiveUseEpg = $(page, '#xsLiveUseEpg').checked;
                     c.LiveFormat = $(page, '#xsLiveFormat').value;
                     c.LiveTunerCount = parseInt($(page, '#xsLiveTunerCount').value, 10) || 0;
+                    c.LiveDirectPlay = $(page, '#xsLiveDirect').checked;
                     c.LiveRemoteControl = $(page, '#xsLiveRemote').checked;
                     c.LiveRemoteArrows = $(page, '#xsLiveRemoteArrows').checked;
                     c.HideCredentials = $(page, '#xsHideCreds').checked;

@@ -278,15 +278,16 @@ public class LiveTvSync
                 TunerCount = Math.Max(0, cfg.LiveTunerCount),
                 ImportFavoritesOnly = false,
                 AllowHWTranscoding = true,
-                AllowStreamSharing = true,
+                AllowStreamSharing = !cfg.LiveDirectPlay,
                 EnableStreamLooping = false
             });
             changed = true;
         }
-        else if (host.Url != m3uPath || host.TunerCount != Math.Max(0, cfg.LiveTunerCount))
+        else if (host.Url != m3uPath || host.TunerCount != Math.Max(0, cfg.LiveTunerCount) || host.AllowStreamSharing == cfg.LiveDirectPlay)
         {
             host.Url = m3uPath;
             host.TunerCount = Math.Max(0, cfg.LiveTunerCount);
+            host.AllowStreamSharing = !cfg.LiveDirectPlay;
             changed = true;
         }
 
