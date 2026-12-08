@@ -166,6 +166,10 @@
                     <span>Adı Latin dışı alfabeyle yazılmış film ve dizilere (Kiril, Korece, Çince...) Türkçe ya da İngilizce adlarıyla (TMDb'den) klasör aç ve Jellyfin'de bu adla göster</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsSplitSearch" type="checkbox" is="emby-checkbox" />
+                    <span>Adında " - " ile ek parça olan filmleri (ör. "Çılgın Sürücü - Stuber") TMDb'de parça parça arayıp eşleştir</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
                     <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
                 </label>
@@ -249,6 +253,7 @@
                     $(page, '#xsRemoveOrphans').checked = !!c.RemoveOrphans;
                     $(page, '#xsStripPrefixes').checked = !!c.StripPrefixes;
                     $(page, '#xsPreferLatin').checked = c.PreferLatinTitles !== false;
+                    $(page, '#xsSplitSearch').checked = c.SplitTitleSearch !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
@@ -290,6 +295,7 @@
                     c.RemoveOrphans = $(page, '#xsRemoveOrphans').checked;
                     c.StripPrefixes = $(page, '#xsStripPrefixes').checked;
                     c.PreferLatinTitles = $(page, '#xsPreferLatin').checked;
+                    c.SplitTitleSearch = $(page, '#xsSplitSearch').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
