@@ -129,6 +129,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool StrictSeriesMatch { get; set; } = true;
 
     /// <summary>
+    /// Filmlerde yalnizca emin olunan TMDb eslesmesi (dizilerdeki gibi): saglayici kimligi ad + yille denetlenir, tutmazsa
+    /// TMDb'de aranir; emin olunan eslesme yoksa kimlik yazilmaz ve film.nfo ile Jellyfin'in kendi aramasi kapatilir.
+    /// </summary>
+    public bool StrictMovieMatch { get; set; } = true;
+
+    /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:
     /// dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, alinamazsa ad buyuk harflerden bolunur.
     /// </summary>

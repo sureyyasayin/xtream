@@ -179,8 +179,12 @@
                     <span>Dizileri yalnızca TMDb'de emin olunan kayda bağla: ad ve yıl tutmazsa kimlik yazma, dizi sağlayıcının adı, açıklaması ve afişiyle görünsün (TMDb'de olmayan diziler alakasız bir diziye bağlanmaz)</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsStrictMovies" type="checkbox" is="emby-checkbox" />
+                    <span>Filmleri yalnızca TMDb'de emin olunan kayda bağla: ad ve yıl tutmazsa kimlik yazma, film sağlayıcının adı ve afişiyle görünsün (alakasız bir filme bağlanmaz)</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
-                    <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
+                    <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews", yılı bitişik "Rio2011") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
                 </label>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="xsTitleFixes">Elle ad düzeltmeleri</label>
@@ -264,6 +268,7 @@
                     $(page, '#xsPreferLatin').checked = c.PreferLatinTitles !== false;
                     $(page, '#xsSplitSearch').checked = c.SplitTitleSearch !== false;
                     $(page, '#xsStrictSeries').checked = c.StrictSeriesMatch !== false;
+                    $(page, '#xsStrictMovies').checked = c.StrictMovieMatch !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
@@ -308,6 +313,7 @@
                     c.PreferLatinTitles = $(page, '#xsPreferLatin').checked;
                     c.SplitTitleSearch = $(page, '#xsSplitSearch').checked;
                     c.StrictSeriesMatch = $(page, '#xsStrictSeries').checked;
+                    c.StrictMovieMatch = $(page, '#xsStrictMovies').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
