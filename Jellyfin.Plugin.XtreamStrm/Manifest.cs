@@ -23,6 +23,12 @@ public class Manifest
     /// <summary>film stream_id -> "ad\ttmdb\tyil" (bitisik adli filmler icin get_vod_info'dan bir kez alinir).</summary>
     public Dictionary<string, string> FixedTitles { get; set; } = new();
 
+    /// <summary>film stream_id ya da "series:dizi adi" -> "ad\ttmdb" (Latin disi adli icerigin TMDb'den alinan adi; bos = TMDb'de yok).</summary>
+    public Dictionary<string, string> TmdbTitles { get; set; } = new();
+
+    /// <summary>.strm dosyasi (film) ya da dizi klasoru -> Jellyfin'de gorunecek ad (Latin disi adlar icin).</summary>
+    public Dictionary<string, string> DisplayNames { get; set; } = new();
+
     public DateTime? LastRun { get; set; }
 
     public string LastMessage { get; set; } = string.Empty;

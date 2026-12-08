@@ -103,7 +103,8 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Saglayicidaki adi Latin disi alfabeyle yazilmis film ve dizilerin (or. "Поводир", "혼숨") klasorunu
-    /// Jellyfin'in buldugu Turkce ya da Ingilizce adla adlandir.
+    /// TMDb'deki Turkce ya da Ingilizce adla adlandir (TMDb'de yoksa Jellyfin'in buldugu adla); taramadan
+    /// sonra Jellyfin'de gorunen adi da bu adla degistir.
     /// </summary>
     public bool PreferLatinTitles { get; set; } = true;
 
