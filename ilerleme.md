@@ -4,7 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
-| 1.5.11.0 | (yayınlanmadı) | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
+| 1.5.11.0 | 08.12.2026 | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
 | 1.5.10.0 | 08.12.2026 | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
 | 1.5.9.0 | 08.12.2026 | Canlı TV'de art arda yeniden deneme koruması |
 | 1.5.8.0 | 08.12.2026 | " - " ile ek parçalı film adları TMDb'de parça parça aranır |
@@ -24,7 +24,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
-## 1.5.11.0 — Filmlerde yanlış eşleşme koruması (PR, yayınlanmadı)
+## 1.5.11.0 — Filmlerde yanlış eşleşme koruması
 
 - Sorun: 1.5.10.0'daki koruma yalnızca dizileri kapsıyordu. Sunucudaki karşılaştırma raporuna göre (`backups/mismatch-report.json`) ~30 film ve 8 dizi hâlâ alakasız kayıtlara bağlıydı. En büyük grup yılı ada bitişik filmler (`Rio2011`, `Away2016`, `Up2009`, `Klaus2019` → bir konser kaydı); diğerleri `Ford ve Ferrari` → Alvin ve Sincaplar, `Logan` → Son Tanık, `Doktor House` → Full House.
 - Çözüm: aynı ad + yıl denetimi filmlere de uygulanır (`DecideMatchAsync`, dizi ve film ortak; karar `Manifest.SeriesMatches`'te `movie:<stream_id>` anahtarıyla). Emin olunan eşleşme yoksa kimlik yazılmaz ve `.strm` yanına kilitli `<film>.nfo` (`<movie>`, `<lockdata>true</lockdata>`, sağlayıcı adı/yılı/puanı/afişi) yazılır.

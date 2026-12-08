@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.11.0",
+        "changelog": "Filmler de yanlış filme bağlanmaz: TMDb kimliği ad ve yılla denetlenir, emin olunmazsa kimlik yazılmaz (varsayılan açık); Rio2011 gibi yılı bitişik adlar ayrılır.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.11.0.zip",
+        "checksum": "a9fd99694d563c90bc30336fe42db11e",
+        "timestamp": "2026-12-08T23:27:24Z"
+      },
+      {
         "version": "1.5.10.0",
         "changelog": "Eşleşmeyen diziler yanlış diziye bağlanmaz: sağlayıcının TMDb kimliği ad ve yılla denetlenir, emin olunmazsa kimlik yazılmaz (varsayılan açık). Ayar: Dizileri yalnızca TMDb'de emin olunan kayda bağla.",
         "targetAbi": "12.4.0.0",
