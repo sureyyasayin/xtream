@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.7.0",
+        "changelog": "Latin disi adli film ve diziler (Korece, Rusca, Cince...) TMDb'den Turkce, yoksa Ingilizce adla klasorlenir; saglayicinin yanlis TMDb kimligi ad ve yille aranip duzeltilir; taramadan sonra Jellyfin'de gorunen ad da bu adla degistirilir. Ayar: Latin adlari tercih et (varsayilan acik).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.7.0.zip",
+        "checksum": "cffee2f7e9904c267bce13e75f990b5c",
+        "timestamp": "2026-12-08T13:55:53Z"
+      },
+      {
         "version": "1.5.6.0",
         "changelog": "LG TV'de dogrudan oynatma (varsayilan acik): LG webOS uygulamasi Xtream film, dizi ve kanallari artik Jellyfin uzerinden degil dogrudan saglayicidan acar; Jellyfin kapansa ya da yeniden baslasa da izlenen icerik surer. Ayar: TV dogrudan oynatma.",
         "targetAbi": "12.4.0.0",
