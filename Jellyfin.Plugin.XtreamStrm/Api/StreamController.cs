@@ -117,13 +117,9 @@ public partial class StreamController : ControllerBase
                 LiveFallback.Notify(_sessionManager, id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.", _logger, TimeSpan.Zero);
             }
 
+            // Cihaz saglayicinin ilk adimini kendisi ister. Yoklamanin aldigi yayin sunucusu adresine
+            // (r.Location) yonlendirmek LG TV'de yayini 15-25 sn sonra kesiyordu (11.12.2026, 1.5.15.0).
             target = r.Url;
-
-            // Saglayicinin verdigi yayin sunucusu adresi ev agindaki cihazda calisir; cihaz ilk adimi tekrarlamaz.
-            if (!cfg.ProxyStreams && r.Location != null && LiveFallback.IsLocal(clientIp))
-            {
-                return Redirect(r.Location);
-            }
         }
 
         if (!cfg.ProxyStreams)
