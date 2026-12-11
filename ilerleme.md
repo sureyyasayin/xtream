@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.16.0 | 11.12.2026 | TV'de canlı kanalların 15–25 sn sonra kapanması düzeltildi |
 | 1.5.15.0 | 11.12.2026 | Yedek kanala geçiş şifre gizleme kapalıyken ve sunucu adresi ayarlanmamışken de çalışır |
 | 1.5.14.0 | 11.12.2026 | Kanal sağlayıcıda açılmazsa aynı kanalın yedeği/başka kalitesi açılır, ekranda mesaj |
 | 1.5.13.0 | 11.12.2026 | Canlı TV ve 4K kanallar cihazda doğrudan sağlayıcıdan; sunucu yayına dokunmaz, hızlı açılış |
@@ -27,6 +28,12 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.16.0 — TV'de canlı kanal 15–25 sn sonra kapanıyordu
+
+- Sorun (11.12.2026 23:03–23:08, 1.5.15.0 kurulduktan sonra): LG TV'de her canlı kanal 15–25 sn oynayıp kapandı (TRT1 UHD 23 sn, ATV UHD 26 ve 20 sn, SON EKLENEN ICERIKLER 15 sn); TV uygulaması önceki ekrana (önceki kanal) döndü. 1.5.14.0'a kadar TV'ye sağlayıcının `/live/...` adresi gidiyordu ve kanallar 58–90 sn kesintisiz oynuyordu.
+- Neden: 1.5.15.0 ile TV'nin adresi `/XtreamStrm/Play`'den geçmeye başladı ve ev ağındaki cihaz, sunucunun yoklamada aldığı yayın sunucusu adresine (302 `Location`) yönlendirildi. Sağlayıcı bu adresteki yayını kısa süre sonra kesiyor (ilk adımı isteyen bağlantıyla eşleşmediği için olduğu düşünülüyor; 1.5.14.0 testinde yalnızca ilk baytlar denenmişti).
+- Çözüm: yoklamadan sonra cihaz her zaman sağlayıcının `/live/...` adresine yönlendirilir, ilk adımı kendisi ister (1.5.14.0 öncesi gibi). Yedek seçimi aynen çalışır. Kanal başına sağlayıcıya bir ek ilk adım isteği gider (yayın açmaz).
 
 ## 1.5.15.0 — Yedek kanal her ayarda çalışır
 
