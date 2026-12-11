@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.21.0",
+        "changelog": "TV'de izlerken solda liste (varsayilan acik, ayar: TV'de izlerken liste): canli TV'de Sol ok ile kategoriler ve kanallar; film ve dizide Yukari ok ile Xtream kategorileri, filmler, sezonlar ve bolumler. Sari tus hepsinde acar; yarim kalan film kaldigi yerden surer.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.21.0.zip",
+        "checksum": "d77c24a3acd42378c844c21ab194554f",
+        "timestamp": "2026-12-11T22:11:29Z"
+      },
+      {
         "version": "1.5.20.0",
         "changelog": "https adresle acilan tarayicida canli TV icin yedek yol: sayfa https ise kanal acma istegine isaret eklenir (cerez gitmese de kanal Jellyfin uzerinden acilir)",
         "targetAbi": "12.4.0.0",
