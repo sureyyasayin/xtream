@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.15.0",
+        "changelog": "Yedek kanala gecis sifre gizleme kapaliyken ve sunucu adresi ayarlanmamisken de calisir (kanal adresi her zaman eklentiden gecer). Elle ayar gerekmez",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.15.0.zip",
+        "checksum": "037c0fef46624f4836a1fc4204196a6b",
+        "timestamp": "2026-12-11T19:58:57Z"
+      },
+      {
         "version": "1.5.14.0",
         "changelog": "Canli kanal saglayicida acilmazsa ayni kanalin yedegi ya da baska kalitesi (UHD->4K/HD) acilir ve ekranda mesaj cikar. Varsayilan acik, ayar: Kanal acilmazsa ayni kanalin HD/yedek surumunu ac",
         "targetAbi": "12.4.0.0",
