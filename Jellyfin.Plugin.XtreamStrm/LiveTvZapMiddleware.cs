@@ -52,7 +52,9 @@ public partial class LiveTvZapMiddleware
         if (HttpMethods.IsPost(context.Request.Method) && Plugin.Instance?.Configuration.LiveRemoteControl == true)
         {
             var match = PlaybackInfoPath().Match(context.Request.Path.Value ?? string.Empty);
-            if (match.Success && Guid.TryParse(match.Groups[1].Value, out itemId) && IsLive(libraryManager.GetItemById(itemId), libraryManager))
+            if (match.Success && Guid.TryParse(match.Groups[1].Value, out itemId)
+                && !string.Equals(context.Request.Query["IsPlayback"], "false", StringComparison.OrdinalIgnoreCase)
+                && IsLive(libraryManager.GetItemById(itemId), libraryManager))
             {
                 try
                 {
@@ -94,12 +96,11 @@ public partial class LiveTvZapMiddleware
 
         if (response.StatusCode == StatusCodes.Status200OK)
         {
+            // "Xtream Canli TV" kutusundaki kanallarin LiveStreamId'si yoktur (ffmpeg dogrudan saglayiciya
+            // baglanir); yine de kaydedilir ki ayni cihaz baska kanala gecince eski donusturme isi kapatilsin.
             var liveStreamId = ReadLiveStreamId(buffer);
-            if (liveStreamId != null)
-            {
-                OpenedStreams[deviceId] = new OpenedStream(itemId, liveStreamId);
-                _logger.LogInformation("Xtream STRM: canli yayin acildi ({Name}).", libraryManager.GetItemById(itemId)?.Name);
-            }
+            OpenedStreams[deviceId] = new OpenedStream(itemId, liveStreamId);
+            _logger.LogInformation("Xtream STRM: canli yayin acildi ({Name}).", libraryManager.GetItemById(itemId)?.Name);
         }
 
         buffer.Position = 0;
@@ -138,7 +139,11 @@ public partial class LiveTvZapMiddleware
 
         if (OpenedStreams.TryGetValue(deviceId, out var opened) && opened.ItemId != itemId)
         {
-            candidates.Add((opened.LiveStreamId, libraryManager.GetItemById(opened.ItemId)?.Name));
+            if (!string.IsNullOrEmpty(opened.LiveStreamId))
+            {
+                candidates.Add((opened.LiveStreamId, libraryManager.GetItemById(opened.ItemId)?.Name));
+            }
+
             OpenedStreams.TryRemove(deviceId, out _);
             switching = true;
         }
@@ -147,6 +152,7 @@ public partial class LiveTvZapMiddleware
         // Cihaz kanal degistiriyorsa eski donusturme isi hemen kapatilir (tek baglanti hakki bosalir).
         if (switching)
         {
+            _logger.LogInformation("Xtream STRM: kanal degisiyor (-> {New}), cihazin onceki donusturme isi kapatiliyor.", libraryManager.GetItemById(itemId)?.Name);
             await transcodeManager.KillTranscodingJobs(deviceId, null, _ => true).ConfigureAwait(false);
         }
 
@@ -205,5 +211,5 @@ public partial class LiveTvZapMiddleware
         return null;
     }
 
-    private sealed record OpenedStream(Guid ItemId, string LiveStreamId);
+    private sealed record OpenedStream(Guid ItemId, string? LiveStreamId);
 }
