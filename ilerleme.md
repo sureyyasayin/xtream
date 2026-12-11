@@ -4,7 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
-| 1.5.21.0 | 12.12.2026 | TV'de canlı kanal izlerken solda kanal listesi (kategori → kanal) |
+| 1.5.21.0 | 12.12.2026 | TV'de izlerken solda liste: canlı TV'de kategori → kanal, filmde kategori → film, dizide sezon → bölüm |
 | 1.5.20.0 | 11.12.2026 | https sayfa için yedek işaret (çerez gitmezse adres işareti) |
 | 1.5.19.0 | 11.12.2026 | https sayfa tespiti çerezle (1.5.18.0'da Keenetic adresinde çalışmadı) |
 | 1.5.18.0 | 11.12.2026 | https adresle açılan tarayıcıda canlı TV Jellyfin üzerinden (oynatma hatası düzeltildi) |
@@ -34,12 +34,15 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
-## 1.5.21.0 — TV'de kanal listesi
+## 1.5.21.0 — TV'de izlerken liste (canlı TV, film, dizi)
 
 - İstek: canlı TV izlerken solda kanal listesi açılsın; önce Xtream kategorisi, sonra içindeki kanallar; tıklanan kanal açılsın. Önce TV'de. Eklenti kurulunca kendiliğinden gelsin.
 - Yapılan: `LiveTvRemote.js`'e iki sütunlu liste (kategoriler + kanallar; logo, numara, şu an oynayan program ve ilerleme çubuğu, "İzleniyor" işareti). Açma: Sol ok (alt çubuk kapalıyken), Sarı tuş, işaretçiyle sol kenardaki "Kanallar" düğmesi. Açılınca izlenen kanalın kategorisi seçili gelir. Kanal, kumandayla kanal değiştirmedeki aynı yolla açılır (`playChannel`). Liste ve program bilgisi Jellyfin'den; sağlayıcıya ek istek yok.
-- Yeni ayar: **TV'de kanal listesi** (`LiveChannelList`, varsayılan açık).
+- Film ve diziler (kullanıcı isteği, aynı sürümde): aynı panel Yukarı ok ya da Sarı ile açılır (Sol/Sağ sarmaya kalır). Filmde Xtream film kategorileri → afişli filmler; dizide sezonlar → bölümler, oradan dizi kategorileri. Yarım kalan kaldığı yerden açılır; bölüm bitince Jellyfin sonrakine kendisi geçer. Yeni uç `WatchListController` (katalog + kütüphane; sağlayıcıya istek yok).
+- Yeni ayar: **TV'de izlerken liste** (`LiveChannelList`, varsayılan açık; üçü için tek ayar).
 - Test (yayından önce, bu kez kurmadan): sunucunun gerçek kanal/kategori/program verisiyle yerel deneme sayfası (Chrome, TV görünümü; 856 kanal, 29 kategori). Tuşlar, basılı tutma, başa/sona sarma, sayfa atlama, Geri (461), Sarı, işaretçi, tekerlek, boş alana tıklama, alt çubuk açıkken Sol okun Jellyfin'e kalması, film izlerken açılmaması, sayfadan çıkınca kapanması denendi; liste açıkken Jellyfin'e tuş ya da tıklama geçmedi.
+
+- Test, film/dizi: canlı sunucuya dokunmadan, sunucuda internete kapalı geçici Jellyfin kopyasında (veritabanı kopyası, medya salt okunur, deneme videosu) gerçek Jellyfin web arayüzü TV görünümüyle: 2.084 filmlik kategori 0,7 sn, film değiştirme, kaldığı yerden devam, bölüm seçme, sonraki bölüme kendiliğinden geçiş, Geri/Sol/Mavi/sayfa tuşları, işaretçi. Kopya sonra silindi. TV'de henüz denenmedi.
 
 ## 1.5.20.0 — https sayfa için yedek işaret
 
@@ -255,7 +258,8 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- Kanal listesi (1.5.21.0) beğenilirse bilgisayar tarayıcısında da açılacak (`tvLayout()` koşulu).
+- İzlerken liste (1.5.21.0) LG TV'de denenecek (Yukarı ok, Sarı, işaretçi düğmesi; film ve dizi).
+- Liste beğenilirse bilgisayar tarayıcısında da açılacak (`tvLayout()` koşulu).
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - http adresle açılan tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K). https adresle (1.5.18.0) Jellyfin sesi çevirdiği için açılır. http sayfa için de istenirse aynı yol kullanılabilir (kullanıcıya soruldu).
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
