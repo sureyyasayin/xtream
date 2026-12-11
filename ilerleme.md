@@ -37,7 +37,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 - Neden: 1.5.19.0'da otomasyon Chrome'unda ilk denemede çerez sunucuya ulaşmadı (kullanıcının tarayıcısında ulaştı). Kullanıcı yedek yolun da eklenmesini istedi.
 - Çözüm: `LiveTvRemote.js` sayfa https ise `fetch` ve `XMLHttpRequest`'i sarar; `PlaybackInfo` ve `LiveStreams/Open` adreslerine `xtreamHttps=1` ekler. `LiveDirectPlayMiddleware` bu adres işaretini de https sayar. Jellyfin bilinmeyen sorgu parametresini yok sayar.
-- Test: sunucuda derleme (hatasız), betik sözdizimi denetimi (node).
+- Test: sunucuda derleme (hatasız), betik sözdizimi denetimi (node). Otomasyon Chrome'unda `https://…keenetic.pro` ile A HABER HD açıldı (1.5.19.0'da aynı tarayıcıda hata vermişti); Jellyfin `FFmpeg.Remux` `-codec:v:0 copy -codec:a:0 copy`.
 
 ## 1.5.19.0 — https sayfa tespiti çerezle
 
