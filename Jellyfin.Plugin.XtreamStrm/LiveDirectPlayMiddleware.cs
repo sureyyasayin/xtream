@@ -197,6 +197,7 @@ public partial class LiveDirectPlayMiddleware
 
         return request.IsHttps
             || request.Cookies.ContainsKey("xtreamHttps")
+            || request.Query.ContainsKey("xtreamHttps")
             || Https(request.Headers["X-Forwarded-Proto"].ToString())
             || Https(request.Headers.Origin.ToString())
             || Https(request.Headers.Referer.ToString());

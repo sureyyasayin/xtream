@@ -24,13 +24,48 @@
 
     // Sayfa https ise (or. modemin https alan adi) tarayici saglayicinin http canli yayinini engeller.
     // Sunucu bunu her zaman goremez (ters vekil X-Forwarded-Proto gondermeyebilir); "Secure" cerez
-    // yalnizca https istekte gider ve canli yayin o zaman Jellyfin uzerinden verilir.
+    // yalnizca https istekte gider ve canli yayin o zaman Jellyfin uzerinden verilir. Cerez her
+    // tarayicida gitmeyebildigi icin oynatma bilgisi isteginin adresine de isaret eklenir.
     try {
         if (location.protocol === 'https:') {
             document.cookie = 'xtreamHttps=1; path=/; max-age=31536000; Secure; SameSite=Lax';
+            markHttpsRequests();
         }
     } catch (e) {
-        // Cerez yazilamazsa eski davranis surer.
+        // Cerez ya da isaret eklenemezse eski davranis surer.
+    }
+
+    function markHttpsRequests() {
+        var re = /\/(PlaybackInfo|LiveStreams\/Open)(\?|$)/i;
+        var mark = function (url) {
+            return re.test(url) && url.indexOf('xtreamHttps=') < 0
+                ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'xtreamHttps=1'
+                : url;
+        };
+
+        var origFetch = window.fetch;
+        if (typeof origFetch === 'function') {
+            window.fetch = function (input, init) {
+                if (typeof input === 'string') {
+                    input = mark(input);
+                } else if (typeof Request !== 'undefined' && input instanceof Request) {
+                    var marked = mark(input.url);
+                    if (marked !== input.url) {
+                        input = new Request(marked, input);
+                    }
+                }
+                return origFetch.call(this, input, init);
+            };
+        }
+
+        var origOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            var args = Array.prototype.slice.call(arguments);
+            if (typeof url === 'string') {
+                args[1] = mark(url);
+            }
+            return origOpen.apply(this, args);
+        };
     }
 
     // LG webOS uygulamasi kendini "uzak video oynatamaz" diye tanitir (NativeShell.AppHost.supports
