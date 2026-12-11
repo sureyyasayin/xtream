@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.24.0",
+        "changelog": "10 secilebilir tema: Performans, Dinamik, Gorsel Solen, Sinema, Buzlu Cam, Gece Mavisi, Zumrut, Gun Batimi, Sade, Klasik. Kullanici simgesi > Ayarlar > Tema bolumunden her cihaz kendi temasini secer. Varsayilan acik (Dinamik); eklenti ayarlarindan varsayilan tema degisir ya da temalar kapatilir.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.24.0.zip",
+        "checksum": "6a92cea249417be86fc02c8a1780ac2b",
+        "timestamp": "2026-12-11T23:41:11Z"
+      },
+      {
         "version": "1.5.23.0",
         "changelog": "Izlerken acilan liste telefon ve tablette de: ekrana dokununca sol kenarda dugme cikar (iPhone, iPad, Android). Jellyfin Android uygulamasinda canli kanallar listeli oynaticida acilir ve sunucuda donusturulmeden oynar. Ayar adi: Izlerken liste (varsayilan acik).",
         "targetAbi": "12.4.0.0",
