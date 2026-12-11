@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.13.0",
+        "changelog": "Canli TV ve 4K kanallar cihazda dogrudan saglayicidan acilir (TV .ts, tarayici/telefon HLS); sunucu yayini islemez, kanal hizli acilir. Varsayilan acik, ayar: Canli kanallari cihaz dogrudan Xtream'den acsin",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.13.0.zip",
+        "checksum": "e6e30bb0fd12c5e23ac1c6e0008a0d60",
+        "timestamp": "2026-12-11T17:31:11Z"
+      },
+      {
         "version": "1.5.12.0",
         "changelog": "Xtream Canli TV kutusunda kanal degistirince onceki kanalin yayini kapatilir; tek baglantili hesapta yeni kanal artik acilir",
         "targetAbi": "12.4.0.0",
