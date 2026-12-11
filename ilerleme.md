@@ -154,4 +154,4 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ## Sıradaki / açık işler
 
-- Şu an açık iş yok.
+- **Yayın bekliyor (PR):** "Xtream Canlı TV" kutusunda kanal değiştirince eski kanalın ffmpeg'i kapanmıyordu. 11.12.2026 tanı: ATV HD (kutudan açılmış) 3+ dk kimse izlemeden açık kaldı, tek bağlantı hakkını tuttu; yeni açılan TLC HD sağlayıcıdan veri alamadı, STAR TV HD çok yavaş geldi, tarayıcı "Oynatma Hatası" gösterdi. Neden: `LiveTvZapMiddleware` yalnızca `LiveStreamId`'si olan (Jellyfin Canlı TV) yayınları kaydediyordu; kutu kanallarında `LiveStreamId` yok, bu yüzden kanal geçişi algılanmıyordu. Düzeltme: kutu kanalları da cihaz başına kaydedilir, başka kanala geçince cihazın eski dönüştürme işi kapatılır; `IsPlayback=false` sorguları yok sayılır. Sağlayıcı/hesap sağlam (Active, max_connections=1).
