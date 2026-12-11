@@ -44,9 +44,9 @@ public class PluginConfiguration : BasePluginConfiguration
     public int LiveTunerCount { get; set; }
 
     /// <summary>
-    /// Canli kanallari oynatici dogrudan Xtream'den acsin (Jellyfin kapansa da yayin surer).
-    /// Jellyfin akis paylasimi kapanir: ayni kanali izleyen her cihaz saglayiciya ayri baglanir.
-    /// Kanal sayisi siniri (LiveTunerCount) 0 degilse Jellyfin dogrudan oynatmaya izin vermez.
+    /// Canli kanallari cihaz dogrudan Xtream'den acsin: TV .ts, tarayici/telefon HLS; sunucu yayina
+    /// dokunmaz (LiveDirectPlayMiddleware). Jellyfin akis paylasimi kapanir ve kanal sayisi siniri
+    /// uygulanmaz (LiveTunerSettingsService); ayni kanali izleyen her cihaz saglayiciya ayri baglanir.
     /// </summary>
     public bool LiveDirectPlay { get; set; } = true;
 

@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.13.0 | 11.12.2026 | Canlı TV ve 4K kanallar cihazda doğrudan sağlayıcıdan; sunucu yayına dokunmaz, hızlı açılış |
 | 1.5.12.0 | 11.12.2026 | Xtream Canlı TV kutusunda kanal değişince eski yayın kapanır |
 | 1.5.11.0 | 08.12.2026 | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
 | 1.5.10.0 | 08.12.2026 | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
@@ -24,6 +25,25 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.13.0 — Canlı TV doğrudan sağlayıcıdan (sunucu yükü yok)
+
+- Sorun (11.12.2026): 4K kanallar açılmıyordu, canlı TV geç açılıyordu, sunucu işlemcisi yükleniyordu. Tanı:
+  - Xtream Canlı TV kutusundaki kanallar sunucuda yazılımla (libx264) yeniden kodlanıyordu: Jellyfin kodek bilgisini bilmediği için en ağır yolu seçiyordu. ATV 4K'da hız 0,02x (saniyede 0,5 kare) — hiç oynamıyordu.
+  - Canlı TV (M3U tuner) kanalları sunucuda tamponlanıp (akış paylaşımı) yeniden paketleniyordu (hız 0,28x, yavaş açılış). Sunucuda `LiveDirectPlay` elle kapatılmış, kanal sayısı 1'e çekilmişti.
+  - Asıl engel: Jellyfin M3U tuner'ı her kanala zorunlu `User-Agent` başlığı (`RequiredHttpHeaders`) ekliyor; web istemcisi (tarayıcı ve LG webOS uygulaması) başlıklı kaynağı asla doğrudan oynatmıyor (jellyfin-web `supportsDirectPlay`: `Protocol==Http && !RequiredHttpHeaders.length`).
+  - Ayrıca Jellyfin canlı yayını açarken 3 sn bekleyip kanalı kendisi yokluyordu (ffprobe, ~4,6 sn). Bu yoklama tek bağlantılı hesapta istemcinin bağlantısıyla çakıştı: sağlayıcı ~15 sn sonra tarayıcının HLS oturumunu kesti, ardından hesap birkaç dakika kısıtlandı.
+- Ölçümler: kanallar H.264 + AAC (4K dahil, 3840x2160 25 fps). Sağlayıcı `.m3u8` veriyor ve `Access-Control-Allow-Origin: *` gönderiyor. Chrome 158: `.ts` oynatamıyor; HLS, 4K H.264/HEVC donanımla çözüyor; EAC3/AC3 ses çözemiyor. Tek bağlantılı hesapta `.ts` ile kanal değiştirme sorunsuz, HLS ile hızlı A→B→A geçişte 403 (HLS oturumu sağlayıcıda bir süre açık kalıyor).
+- Çözüm:
+  - Yeni `LiveDirectPlayMiddleware`: `PlaybackInfo` / `LiveStreams/Open` yanıtındaki Xtream canlı kaynağında başlık silinir, `SupportsDirectPlay=true`, sunucuda aktarma/dönüştürme kapalı. LG webOS/Tizen → `.ts`, tarayıcı/telefon → `.m3u8`. Xtream canlı kanalının `PlaybackInfo` isteğinde `AutoOpenLiveStream=false` yapılır: sunucu yayını açmaz, yoklamaz; kaynak `RequiresOpening=false` olarak verilir.
+  - Yeni `LiveTunerSettingsService`: açılışta ve ayar değişince tuner'ı ayarlar (doğrudan oynatmada kanal sınırı 0, akış paylaşımı kapalı). Yeni kurulumda elle ayar gerekmez.
+  - Ayar adı değişmedi: `LiveDirectPlay` (varsayılan açık); ayar sayfasında metin: "Canlı kanalları cihaz doğrudan Xtream'den açsın (sunucu yayını işlemez)".
+- Test: sunucuda derleme (hatasız), kurulum ve Chrome 158'de Jellyfin'in kendi oynatıcısıyla gerçek oynatma (11.12.2026):
+  - S SPORT 1 4K: PlaybackInfo 0,1 sn (eskiden ~4,6 sn), görüntü 6,2 sn'de, 3840x2160, DirectPlay. Oynarken Jellyfin işlemcisi %0,8–0,9, sunucuda ffmpeg yok, sağlayıcıda tek bağlantı (`active_cons=1`).
+  - SHOW TV HD: 3,5 dk kesintisiz (1 kare düştü), Jellyfin işlemcisi %0,5. CH+ ile FOX NOW TV HD'ye 4,5 sn'de geçti, kesintisiz sürdü.
+  - İstemci `EnableDirectPlay=false` gönderince yanıt değişmiyor; filmlerin yanıtına dokunulmuyor.
+  - LG TV kapalı olduğu için TV'de denenemedi (TV'ye `.ts` verildiği doğrulanmalı).
+  - Not: 4K denemesinde ~80 sn sonra bir kez liste yenilemesi 403 aldı. Tek HLS oturumu sunucudan 3 dk izlendi, token süresi dolmuyor; neden, önceki testlerin bıraktığı sağlayıcı kısıtı olabilir. Testler sırasında sağlayıcı yayınları ~10 dk kısıtladı (sık deneme); testte art arda kanal açmaktan kaçın.
 
 ## 1.5.12.0 — Kutuda kanal değiştirme düzeltmesi
 
@@ -162,4 +182,5 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ## Sıradaki / açık işler
 
-- Şu an açık iş yok.
+- LG TV'de canlı TV doğrudan oynatmayı (`.ts`) ve kumandayla kanal değiştirmeyi dene; Jellyfin günlüğünde `dogrudan saglayicidan veriliyor (..., MPEG-TS)` görünmeli.
+- Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.

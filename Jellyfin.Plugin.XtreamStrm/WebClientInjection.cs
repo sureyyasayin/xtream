@@ -17,6 +17,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddTransient<IStartupFilter, WebClientInjectionStartupFilter>();
         serviceCollection.AddHostedService<StaleChannelCleanupService>();
+        serviceCollection.AddHostedService<LiveTunerSettingsService>();
 
         // Jellyfin 12.x kanallari (IChannel) yalnizca servis kaydindan alir.
         serviceCollection.AddSingleton<IChannel, XtreamLiveChannel>();
@@ -33,6 +34,7 @@ public class WebClientInjectionStartupFilter : IStartupFilter
         return app =>
         {
             app.UseMiddleware<WebClientInjectionMiddleware>();
+            app.UseMiddleware<LiveDirectPlayMiddleware>();
             app.UseMiddleware<LiveTvZapMiddleware>();
             app.UseMiddleware<LiveTvFailureMiddleware>();
             next(app);
