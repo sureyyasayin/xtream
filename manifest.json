@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.17.0",
+        "changelog": "TV'de canli kanallarin 15-25 sn sonra kapanmasi duzeltildi: kanal yine dogrudan saglayicidan acilir; acilmazsa yedegi kanal acilirken secilir ve ekranda mesaj cikar",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.17.0.zip",
+        "checksum": "12a11d42715b8882d07c6b0b6c111657",
+        "timestamp": "2026-12-11T20:24:02Z"
+      },
+      {
         "version": "1.5.16.0",
         "changelog": "TV'de canli kanallarin 15-25 sn sonra kendiliginden kapanmasi duzeltildi (cihaz kanali yine dogrudan saglayicidan acar)",
         "targetAbi": "12.4.0.0",
