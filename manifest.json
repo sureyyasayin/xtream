@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.16.0",
+        "changelog": "TV'de canli kanallarin 15-25 sn sonra kendiliginden kapanmasi duzeltildi (cihaz kanali yine dogrudan saglayicidan acar)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.16.0.zip",
+        "checksum": "1e8d688c8b82303b39d71dfd59144c5c",
+        "timestamp": "2026-12-11T20:10:20Z"
+      },
+      {
         "version": "1.5.15.0",
         "changelog": "Yedek kanala gecis sifre gizleme kapaliyken ve sunucu adresi ayarlanmamisken de calisir (kanal adresi her zaman eklentiden gecer). Elle ayar gerekmez",
         "targetAbi": "12.4.0.0",
