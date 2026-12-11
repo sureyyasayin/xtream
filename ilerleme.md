@@ -44,6 +44,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - Yeni ayarlar: **Jellyfin arayüzüne seçilebilir temalar ekle** (`Themes`, varsayılan açık), **Varsayılan tema** (`DefaultTheme`, varsayılan `dinamik`).
 - TV'de bulanıklık ve sürekli hareket yok; Jellyfin dosyalarına ve "Özel CSS" alanına dokunulmaz.
 - Test (yayından önce): gerçek Jellyfin'de, tema yalnızca deneme sekmesine yüklenerek. Bilgisayar: ana sayfa (7 tema), film kütüphanesi, film ve dizi sayfası, menüler, rehber, film izleme ve liste. TV görünümü: ana sayfa, bölüm sayfası, ok tuşlarıyla tema seçimi. Telefon boyutu: ana sayfa, dizi sayfası, tema seçimi. Açık renk teması ve Klasik'te işaretin kalktığı denendi.
+- **Gerçek LG TV'de doğrulandı (12.12.2026, kullanıcı):** temalar çalıştı.
 
 ## 1.5.23.0 — Liste telefon ve tablette de (iOS, Android)
 
@@ -288,7 +289,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- Temalar (1.5.24.0) gerçek LG TV, iPhone ve Samsung tablette henüz denenmedi; kullanıcıdan geri bildirim bekleniyor. TV'de ağır gelirse varsayılan TV'de Performans yapılabilir.
+- Temalar (1.5.24.0) iPhone ve Samsung tablette henüz denenmedi.
 - Android uygulamasının kendi oynatıcısına geçiş (web oynatıcının açamadığı canlı kanal, 1.5.23.0) gerçek cihazda henüz görülmedi; yalnızca taklit ortamda denendi.
 - Android uygulamasının kendi oynatıcısında film/dizi (`.strm`) aynı adres denetimi yüzünden sunucu üzerinden oynuyor olabilir; denenip gerekirse canlıdaki yönlendirme oraya da uygulanacak.
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
