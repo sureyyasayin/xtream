@@ -114,7 +114,7 @@ public class WebClientInjectionMiddleware
 
     private static bool ShouldInject(HttpRequest request)
     {
-        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.OpenLibraryCard || cfg.TvDirectPlay))
+        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay))
         {
             return false;
         }

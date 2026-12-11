@@ -98,28 +98,220 @@
             host.supports = wrapped;
         }
 
+        // Android uygulamasi AppHost'u NativeShell'i atadiktan SONRA ekler; bu yuzden her okumada da bakilir.
         try {
-            if (window.NativeShell) {
-                patch(window.NativeShell);
-                return;
-            }
-            var current;
+            var current = window.NativeShell;
             Object.defineProperty(window, 'NativeShell', {
                 configurable: true,
                 enumerable: true,
-                get: function () { return current; },
+                get: function () {
+                    patch(current);
+                    return current;
+                },
                 set: function (value) {
                     current = value;
                     patch(value);
                 }
             });
         } catch (e) {
-            // Tarayici izin vermezse eski davranis surer.
+            patch(window.NativeShell);
         }
     }
 
     if (cfg.remoteVideo !== false) {
         enableRemoteVideo();
+    }
+    preferWebPlayer();
+
+    // Jellyfin Android uygulamasi videolari web arayuzunun disindaki kendi oynaticisinda (ExoPlayer)
+    // acar; kanal listesi orada cikamaz. Canli kanallar bu yuzden arayuzun icindeki oynaticida acilir.
+    // Orada baslamayan, sesi ya da goruntusu cozulemeyen kanal uygulamanin oynaticisina gecer
+    // (or. MP2 sesli ya da HEVC kanallar) ve bir hafta dogrudan orada acilir.
+    function preferWebPlayer() {
+        if (cfg.list === false) {
+            return;
+        }
+
+        var player = window.ExoPlayer;
+        var patch = function (p) {
+            if (!p || typeof p.canPlayItem !== 'function' || p.__xtream) {
+                return;
+            }
+            p.__xtream = true;
+            var original = p.canPlayItem;
+            p.canPlayItem = function (item) {
+                if (!original.apply(this, arguments)) {
+                    return false;
+                }
+                if (!isLiveItem(item) || appOnly(item.Id)) {
+                    clearInterval(watchTimer);
+                    if (onVideoPage()) {
+                        leaveVideoPage();
+                    }
+                    return true;
+                }
+                watchWebPlayer(item.Id);
+                return false;
+            };
+        };
+
+        try {
+            patch(player);
+            Object.defineProperty(window, 'ExoPlayer', {
+                configurable: true,
+                enumerable: true,
+                get: function () { return player; },
+                set: function (value) {
+                    player = value;
+                    patch(value);
+                }
+            });
+        } catch (e) {
+            // Eski davranis surer: kanal uygulamanin oynaticisinda acilir.
+        }
+    }
+
+    var APP_ONLY_KEY = 'xtreamAppOnly';
+    var appOnlyShort = {};
+    var watchTimer = null;
+
+    function readAppOnly() {
+        try {
+            return JSON.parse(localStorage.getItem(APP_ONLY_KEY)) || {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    /** Kanal uygulamanin oynaticisinda mi acilsin (web oynaticida acilmamisti). */
+    function appOnly(id) {
+        var now = Date.now();
+        return appOnlyShort[id] > now || readAppOnly()[id] > now;
+    }
+
+    function markAppOnly(id, lasting) {
+        var now = Date.now();
+        appOnlyShort[id] = now + 10 * 60 * 1000;
+        if (!lasting) {
+            return;
+        }
+        var all = readAppOnly();
+        Object.keys(all).forEach(function (k) {
+            if (!(all[k] > now)) {
+                delete all[k];
+            }
+        });
+        all[id] = now + 7 * 24 * 60 * 60 * 1000;
+        try {
+            localStorage.setItem(APP_ONLY_KEY, JSON.stringify(all));
+        } catch (e) {
+            // Yazilamazsa yalnizca bu oturumda hatirlanir.
+        }
+    }
+
+    /** Uygulamanin oynaticisi arayuzun ustunde acilir; kapaninca altinda bos video sayfasi kalmasin. */
+    function leaveVideoPage() {
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries++;
+            if (!onVideoPage() || tries > 30) {
+                clearInterval(timer);
+            } else if (!document.querySelector('video')) {
+                clearInterval(timer);
+                history.back();
+            }
+        }, 300);
+    }
+
+    /** Hic baslamayan yayinda Jellyfin siyah video katmanini kaldirmiyor; uygulamanin altinda kalmasin. */
+    function dropDeadVideo() {
+        var box = document.querySelector('.videoPlayerContainer');
+        var video = box && box.querySelector('video');
+        if (!box || onVideoPage() || (video && video.currentTime > 0)) {
+            return;
+        }
+        if (video) {
+            video.removeAttribute('src');
+            video.load();
+        }
+        box.parentNode.removeChild(box);
+        document.documentElement.classList.remove('transparentDocument');
+        document.body.classList.remove('hide-scroll');
+    }
+
+    function openInApp(id) {
+        refreshSession().then(function (s) {
+            if (!s.id) {
+                return;
+            }
+            var a = api();
+            a.ajax({
+                type: 'POST',
+                url: a.getUrl('Sessions/' + s.id + '/Playing', { playCommand: 'PlayNow', itemIds: id })
+            });
+        });
+    }
+
+    /** Web oynaticisinda acilan kanali izler; acilmazsa uygulamanin oynaticisina gecirir. */
+    function watchWebPlayer(id) {
+        var began = Date.now();
+        var playingSince = 0;
+        var pageSeen = false;
+        var startHref = location.href;
+        // Kanal degisirken eski yayinin videosu bir an daha ekrandadir; onun sayaclari sayilmaz.
+        var old = document.querySelector('video');
+        var oldSrc = old ? old.currentSrc : '';
+        clearInterval(watchTimer);
+        watchTimer = setInterval(function () {
+            var now = Date.now();
+            var video = document.querySelector('video');
+            var fresh = video && (video !== old || video.currentSrc !== oldSrc);
+            if (onVideoPage()) {
+                pageSeen = true;
+            }
+
+            if (!playingSince) {
+                if (fresh && !video.paused && video.currentTime > 0.5) {
+                    playingSince = now;
+                } else if (pageSeen && !onVideoPage()) {
+                    // Kullanici cikti ya da Jellyfin hata gosterdi: hatada bir sonraki deneme uygulamada.
+                    clearInterval(watchTimer);
+                    if (dialogOpen()) {
+                        markAppOnly(id, false);
+                    }
+                } else if (!pageSeen && location.href !== startHref) {
+                    // Yayin baslamadan baska sayfaya gecildi.
+                    clearInterval(watchTimer);
+                } else if (now - began > 15000) {
+                    // Jellyfin video sayfasina ancak yayin baslayinca gecer; o ana dek video ogesi bekler.
+                    clearInterval(watchTimer);
+                    if (onVideoPage() || video) {
+                        markAppOnly(id, false);
+                        openInApp(id);
+                        if (!pageSeen) {
+                            setTimeout(dropDeadVideo, 2500);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (!video || !onVideoPage()) {
+                clearInterval(watchTimer);
+                return;
+            }
+            if (now - playingSince < 4000) {
+                return;
+            }
+
+            clearInterval(watchTimer);
+            var audio = video.webkitAudioDecodedByteCount;
+            var picture = video.webkitVideoDecodedByteCount;
+            if ((audio === 0 && picture > 0) || (picture === 0 && audio > 0)) {
+                markAppOnly(id, true);
+                openInApp(id);
+            }
+        }, 500);
     }
 
     var ZAP_DELAY = 650;

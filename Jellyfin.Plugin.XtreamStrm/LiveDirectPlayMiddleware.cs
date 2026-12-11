@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -28,6 +29,10 @@ namespace Jellyfin.Plugin.XtreamStrm;
 /// kapanir (tek baglantili hesapta hizli kanal degistirme).</item>
 /// <item>Tarayici, telefon ve digerleri: HLS (.m3u8). Chrome .ts oynatamaz; saglayici HLS'yi CORS
 /// izniyle verir.</item>
+/// <item>Jellyfin Android uygulamasinin kendi oynaticisi (ExoPlayer): adresinde Jellyfin oge kimligi
+/// olmayan her yayini hata sayar (SystemUtils.extractId), yani saglayicinin adresini hic acamaz ve
+/// yayini sunucuya donusturturdu. Ona "dogrudan akis" denir; istedigi /Videos/{id}/stream.xtreamts
+/// adresi saglayicinin .ts adresine yonlendirilir (yayin yine sunucudan gecmez).</item>
 /// </list>
 /// Istemci dogrudan oynatmayi kendisi kapatarak isterse (EnableDirectPlay=false) yanit degistirilmez.
 ///
@@ -39,6 +44,12 @@ namespace Jellyfin.Plugin.XtreamStrm;
 public partial class LiveDirectPlayMiddleware
 {
     private const int MaxRequestBody = 1 << 20;
+
+    /// <summary>Android uygulamasina verilen kapsayici adi; /Videos/{id}/stream.xtreamts istegini tanitir.</summary>
+    private const string NativeContainer = "xtreamts";
+
+    /// <summary>Android uygulamasinin actigi kanallar: oge kimligi → saglayici adresi.</summary>
+    private static readonly ConcurrentDictionary<Guid, string> NativeUrls = new();
 
     /// <summary>Mesaj, oynatici acildiktan sonra gorunsun (once gelirse oynatici ekrani ortuyor).</summary>
     private static readonly TimeSpan MessageDelay = TimeSpan.FromSeconds(3);
@@ -79,9 +90,19 @@ public partial class LiveDirectPlayMiddleware
     [GeneratedRegex(@"/Items/([0-9a-fA-F-]{32,36})/PlaybackInfo$", RegexOptions.IgnoreCase)]
     private static partial Regex PlaybackInfoItem();
 
+    [GeneratedRegex(@"/Videos/([0-9a-fA-F-]{32,36})/stream\.xtreamts$", RegexOptions.IgnoreCase)]
+    private static partial Regex NativeStream();
+
     public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager, IAuthorizationContext authorizationContext, ISessionManager sessionManager)
     {
         var request = context.Request;
+        var native = NativeStream().Match(request.Path.Value ?? string.Empty);
+        if (native.Success)
+        {
+            await RedirectNativeAsync(context, native.Groups[1].Value, authorizationContext).ConfigureAwait(false);
+            return;
+        }
+
         var cfg = Plugin.Instance?.Configuration;
         if (cfg is not { LiveDirectPlay: true, ProxyStreams: false }
             || !(HttpMethods.IsPost(request.Method) || HttpMethods.IsGet(request.Method))
@@ -93,8 +114,9 @@ public partial class LiveDirectPlayMiddleware
 
         // Film ve dizilere dokunulmaz; yalnizca canli kanallar (LiveStreams/Open zaten canli yayindir).
         var item = PlaybackInfoItem().Match(request.Path.Value ?? string.Empty);
+        var itemId = Guid.Empty;
         if (item.Success
-            && (!Guid.TryParse(item.Groups[1].Value, out var itemId)
+            && (!Guid.TryParse(item.Groups[1].Value, out itemId)
                 || !LiveTvZapMiddleware.IsLive(libraryManager.GetItemById(itemId), libraryManager)))
         {
             await _next(context).ConfigureAwait(false);
@@ -129,10 +151,18 @@ public partial class LiveDirectPlayMiddleware
 
         // Kanal saglayicida acilmazsa mesaj bu cihaza gonderilir (LiveFallback).
         string? deviceId = null;
+        var nativeItem = Guid.Empty;
         try
         {
             var auth = await authorizationContext.GetAuthorizationInfo(context).ConfigureAwait(false);
             deviceId = auth.IsAuthenticated ? auth.DeviceId : null;
+
+            // Uygulamanin icindeki web oynaticisi tarayici gibidir (UA "Mozilla..."), ona HLS verilir.
+            if (auth.Client?.StartsWith("Jellyfin for Android", StringComparison.OrdinalIgnoreCase) == true
+                && !request.Headers.UserAgent.ToString().Contains("Mozilla", StringComparison.OrdinalIgnoreCase))
+            {
+                nativeItem = itemId;
+            }
         }
         catch (Exception ex)
         {
@@ -160,7 +190,7 @@ public partial class LiveDirectPlayMiddleware
         {
             try
             {
-                var rewritten = await RewriteAsync(bytes, cfg, isTv, deviceId, context, sessionManager).ConfigureAwait(false);
+                var rewritten = await RewriteAsync(bytes, cfg, isTv, nativeItem, deviceId, context, sessionManager).ConfigureAwait(false);
                 if (rewritten != null)
                 {
                     bytes = rewritten;
@@ -174,6 +204,36 @@ public partial class LiveDirectPlayMiddleware
         }
 
         await original.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>Android uygulamasinin oynaticisini saglayicinin yayinina yonlendirir.</summary>
+    private static async Task RedirectNativeAsync(HttpContext context, string id, IAuthorizationContext authorizationContext)
+    {
+        bool allowed;
+        try
+        {
+            allowed = (await authorizationContext.GetAuthorizationInfo(context).ConfigureAwait(false)).IsAuthenticated;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            allowed = false;
+        }
+
+        var response = context.Response;
+        if (!allowed)
+        {
+            response.StatusCode = StatusCodes.Status401Unauthorized;
+        }
+        else if (Guid.TryParse(id, out var itemId) && NativeUrls.TryGetValue(itemId, out var url))
+        {
+            response.Headers.CacheControl = "no-store";
+            response.Redirect(url);
+        }
+        else
+        {
+            // Sunucu yeniden baslamis olabilir; uygulama hata gorunce oynatma bilgisini yeniden ister.
+            response.StatusCode = StatusCodes.Status404NotFound;
+        }
     }
 
     private static async Task<string?> ReadBodyAsync(HttpRequest request)
@@ -223,7 +283,7 @@ public partial class LiveDirectPlayMiddleware
         }
     }
 
-    private async Task<byte[]?> RewriteAsync(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId, HttpContext context, ISessionManager sessionManager)
+    private async Task<byte[]?> RewriteAsync(byte[] json, PluginConfiguration cfg, bool isTv, Guid nativeItem, string? deviceId, HttpContext context, ISessionManager sessionManager)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
         {
@@ -249,7 +309,8 @@ public partial class LiveDirectPlayMiddleware
 
         var providerHost = Uri.TryCreate(cfg.BaseUrl.Trim(), UriKind.Absolute, out var baseUri) ? baseUri.Host : null;
         var tvExt = string.Equals(cfg.LiveFormat, "m3u8", StringComparison.OrdinalIgnoreCase) ? "m3u8" : "ts";
-        var ext = isTv ? tvExt : "m3u8";
+        var native = nativeItem != Guid.Empty;
+        var ext = isTv ? tvExt : native ? "ts" : "m3u8";
         var changed = 0;
         string? name = null;
 
@@ -295,6 +356,14 @@ public partial class LiveDirectPlayMiddleware
             // (4K kanalda islemciyi kilitliyor ve hesabin tek baglantisini tutuyordu).
             source["SupportsDirectStream"] = false;
             source["SupportsTranscoding"] = false;
+            if (native)
+            {
+                NativeUrls[nativeItem] = playUrl;
+                source["Container"] = NativeContainer;
+                source["SupportsDirectPlay"] = false;
+                source["SupportsDirectStream"] = true;
+            }
+
             source["TranscodingUrl"] = null;
             source["TranscodingContainer"] = null;
             source["RequiredHttpHeaders"] = new JsonObject();
