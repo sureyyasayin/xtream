@@ -38,6 +38,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>Canli TV kategorileri ve numara araliklari (kumanda betigi icin).</summary>
     public string LiveCategoriesPath => Path.Combine(DataFolderPath, "live-categories.json");
 
+    /// <summary>Secili kanallarin secilmeyen kategorilerdeki diger surumleri (yedek kanal icin).</summary>
+    public string LiveFallbacksPath => Path.Combine(DataFolderPath, "live-fallbacks.json");
+
     /// <summary>Secili kanallara suzulmus yayin akisi (XMLTV).</summary>
     public string LiveEpgPath => Path.Combine(DataFolderPath, "epg.xml");
 
