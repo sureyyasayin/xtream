@@ -59,7 +59,7 @@ Eklenti hiçbir içerik listesi taşımaz/dağıtmaz; README'deki bu ifadeyi kor
 | `LiveTvZapMiddleware.cs` | Tek bağlantılı hesapta kanal geçişi: aynı cihazın eski canlı yayınını önce kapatır. |
 | `XtreamLiveChannel.cs`, `XtreamVodChannels.cs`, `XtreamCatalog.cs` | Xtream kutuları (IChannel). Veri senkronizasyonun yazdığı katalog dosyalarından okunur, gezinirken Xtream'e istek gitmez. Öğe biçimi değişince dosyadaki `FormatVersion` sabitini artır (Jellyfin önbelleği yenilensin). |
 | `WebClientInjection.cs` | Servis kaydı + ara katman; web istemcisinin `index.html`'ine `LiveTvRemote.js` ekler (Jellyfin dosyalarına dokunmaz). |
-| `Web/LiveTvRemote.js` + `Api/LiveTvRemoteController.cs` | Kumanda, kütüphane kartı açma, TV doğrudan oynatma (`window.__xtreamLiveRemoteCfg`). |
+| `Web/LiveTvRemote.js` + `Api/LiveTvRemoteController.cs` | Kumanda, TV'de kanal listesi, kütüphane kartı açma, TV doğrudan oynatma (`window.__xtreamLiveRemoteCfg`). **Kanal listesi** (`LiveChannelList`, varsayılan açık; `tvLayout()`: yalnızca TV): Sol ok / Sarı / sol kenar düğmesi; kategoriler `/XtreamStrm/LiveCategories` numara aralıklarıyla, program bilgisi Jellyfin `LiveTv/Programs`'tan (sağlayıcıya istek yok); `makeColumn` yalnızca görünen satırları çizer. Liste açıkken tuşlar ve işaretçi olayları Jellyfin'e geçmez (geçerse yayın duraklar ya da sayfadan çıkılır). Ölçüler `vh`, kod ES5 (eski webOS). |
 | `Api/XtreamStrmController.cs`, `LibraryItemController.cs`, `LiveCategoriesController.cs` | Ayar sayfası ve betiğin kullandığı uçlar (`/XtreamStrm/...`). |
 
 Kurallar:
