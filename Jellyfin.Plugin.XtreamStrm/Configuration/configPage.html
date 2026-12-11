@@ -125,6 +125,27 @@
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">TV'de canlı kanal izlerken Sol ok, film ya da dizi izlerken Yukarı ok (alt çubuk kapalıyken) listeyi açar; Sarı tuş hepsinde açar. Bilgisayarda S tuşu açar. İkisinde de işaretçiyi (fareyi) oynatınca, telefon ve tablette ekrana dokununca sol kenarda çıkan düğmeye basabilirsiniz. Jellyfin Android uygulamasında canlı kanallarda ayarsız çalışır; film ve dizide uygulamanın istemci ayarlarından oynatıcı türü "Web oynatıcı" seçilirse görünür. Önce Xtream kategorisi, sonra kanal ya da film seçilir; dizide sezonlar ve bölümler gelir. OK açar, Geri kapatır.</div>
 
+                <h3>Tema</h3>
+                <label class="checkboxContainer">
+                    <input id="xsThemes" type="checkbox" is="emby-checkbox" />
+                    <span>Jellyfin arayüzüne seçilebilir temalar ekle</span>
+                </label>
+                <div class="selectContainer">
+                    <select is="emby-select" id="xsDefaultTheme" label="Varsayılan tema">
+                        <option value="performans">Performans</option>
+                        <option value="dinamik">Dinamik</option>
+                        <option value="solen">Görsel Şölen</option>
+                        <option value="sinema">Sinema</option>
+                        <option value="cam">Buzlu Cam</option>
+                        <option value="gece">Gece Mavisi</option>
+                        <option value="zumrut">Zümrüt</option>
+                        <option value="gunbatimi">Gün Batımı</option>
+                        <option value="sade">Sade</option>
+                        <option value="klasik">Klasik (Jellyfin'in kendi görünümü)</option>
+                    </select>
+                    <div class="fieldDescription">Tema seçmemiş cihazlarda kullanılır. Herkes kendi cihazı için sağ üstteki kullanıcı simgesi → Ayarlar sayfasındaki "Tema" bölümünden başka bir tema seçebilir. Değişiklikten sonra sayfayı yenileyin, TV'de ve telefonda uygulamayı kapatıp açın.</div>
+                </div>
+
                 <h3>Xtream kutuları</h3>
                 <div class="fieldDescription" style="margin-bottom:.5em;">Jellyfin'deki Filmler, Diziler ve Canlı TV olduğu gibi kalır. Bu kutular ana sayfada (Medyam) ayrıca görünür ve içerikleri Xtream kategorilerine göre, Xtream'deki sırayla listeler. Kapatılan kutu kullanıcılara gösterilmez.</div>
                 <label class="checkboxContainer">
@@ -297,6 +318,8 @@
                     $(page, '#xsLiveRemote').checked = c.LiveRemoteControl !== false;
                     $(page, '#xsLiveRemoteArrows').checked = c.LiveRemoteArrows !== false;
                     $(page, '#xsLiveList').checked = c.LiveChannelList !== false;
+                    $(page, '#xsThemes').checked = c.Themes !== false;
+                    $(page, '#xsDefaultTheme').value = c.DefaultTheme || 'dinamik';
                     $(page, '#xsHideCreds').checked = c.HideCredentials !== false;
                     $(page, '#xsServerUrl').value = c.ServerUrl || '';
                     $(page, '#xsServerUrl').placeholder = 'Boş: yayınlanan adres (' + (ApiClient.serverAddress() || '') + ')';
@@ -344,6 +367,8 @@
                     c.LiveRemoteControl = $(page, '#xsLiveRemote').checked;
                     c.LiveRemoteArrows = $(page, '#xsLiveRemoteArrows').checked;
                     c.LiveChannelList = $(page, '#xsLiveList').checked;
+                    c.Themes = $(page, '#xsThemes').checked;
+                    c.DefaultTheme = $(page, '#xsDefaultTheme').value || 'dinamik';
                     c.HideCredentials = $(page, '#xsHideCreds').checked;
                     c.ServerUrl = $(page, '#xsServerUrl').value.trim().replace(/\/+$/, '');
                     c.ProxyStreams = $(page, '#xsProxy').checked;

@@ -83,6 +83,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>TV'de, bilgisayarda, telefon ve tablette izlerken sol kenarda acilan liste: kategoriler ve kanallar/filmler, dizide sezonlar ve bolumler.</summary>
     public bool LiveChannelList { get; set; } = true;
 
+    /// <summary>Jellyfin web arayuzune secilebilir temalar ekle (kullanici ayarlari sayfasindan cihaz basina secilir).</summary>
+    public bool Themes { get; set; } = true;
+
+    /// <summary>Cihazinda tema secmemis kullanicilar icin tema (anahtarlar Web/Themes.js'te; "klasik" = Jellyfin'in gorunumu).</summary>
+    public string DefaultTheme { get; set; } = "dinamik";
+
     /// <summary>
     /// TV uygulamalari (LG webOS) Xtream film, dizi ve kanallari Jellyfin uzerinden degil,
     /// dogrudan saglayicidan acsin. webOS uygulamasi kendini "uzak video oynatamaz" diye

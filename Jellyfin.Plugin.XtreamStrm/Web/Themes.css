@@ -1,0 +1,589 @@
+/*
+ * Xtream STRM - Jellyfin web arayuzu icin secilebilir temalar.
+ *
+ * <html data-xs="tema" data-xs-fx="ozellikler"> isaretini Themes.js koyar; isaret yoksa (Klasik)
+ * hicbir kural gecerli degildir. Renkler Jellyfin'in kendi --jf-palette-* degiskenleriyle verilir.
+ *
+ * Ozellikler: motion (hareket), ambient (afisin rengi arka plana yansir), glass (buzlu cam),
+ * aurora (yavasca gezen isik), spot (secilmeyen kartlar kararir).
+ *
+ * Eski LG webOS icin :is/:where, inset, gap ve aspect-ratio kullanilmaz; TV'de bulaniklik ve
+ * surekli hareket yoktur, yalnizca transform/opacity canlandirilir.
+ */
+
+/* ---------- Ortak degerler ---------- */
+
+html[data-xs] {
+    --xs-bg: #0b0d13;
+    --xs-bg2: #0b0d13;
+    --xs-paper: #171a23;
+    --xs-paper-ch: 23 26 35;
+    --xs-a: #00a4dc;
+    --xs-a-ch: 0 164 220;
+    --xs-a-dark: #0086b4;
+    --xs-a-light: #4cc9f5;
+    --xs-b: #aa5cc3;
+    --xs-on: rgba(0, 0, 0, .87);
+    --xs-text: #fff;
+    --xs-muted: rgba(255, 255, 255, .7);
+    --xs-line: rgba(255, 255, 255, .1);
+    --xs-soft: rgba(255, 255, 255, .08);
+    --xs-soft2: rgba(255, 255, 255, .15);
+    --xs-r: 12px;
+    --xs-rb: 999px;
+    --xs-lift: translateY(-3px) scale(1.03);
+    --xs-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+    --xs-raise: 0 14px 34px rgba(0, 0, 0, .55);
+    --xs-ring: #fff;
+    --xs-ease: cubic-bezier(.2, .8, .2, 1);
+    --xs-title: 700;
+    --xs-title-size: 1.45em;
+}
+
+html[data-xs][data-theme] {
+    --jf-palette-primary-main: var(--xs-a);
+    --jf-palette-primary-mainChannel: var(--xs-a-ch);
+    --jf-palette-primary-dark: var(--xs-a-dark);
+    --jf-palette-primary-light: var(--xs-a-light);
+    --jf-palette-primary-contrastText: var(--xs-on);
+    --jf-palette-secondary-main: var(--xs-a);
+    --jf-palette-secondary-mainChannel: var(--xs-a-ch);
+    --jf-palette-secondary-contrastText: var(--xs-on);
+    --jf-palette-background-default: var(--xs-bg);
+    --jf-palette-background-paper: var(--xs-paper);
+    --jf-palette-background-paperChannel: var(--xs-paper-ch);
+    --jf-palette-text-primary: var(--xs-text);
+    --jf-palette-text-secondary: var(--xs-muted);
+    --jf-palette-AppBar-defaultBg: var(--xs-bg);
+    --jf-palette-AppBar-darkBg: var(--xs-bg);
+    --jf-palette-divider: var(--xs-line);
+    --jf-palette-Button-inheritContainedBg: var(--xs-soft);
+    --jf-palette-Button-inheritContainedHoverBg: var(--xs-soft2);
+    --jf-palette-SnackbarContent-bg: var(--xs-paper);
+    --jf-card-borderRadius: var(--xs-r);
+}
+
+/* ---------- Temalar ---------- */
+
+html[data-xs="performans"] {
+    --xs-bg: #0d0e11;
+    --xs-bg2: #0d0e11;
+    --xs-paper: #1b1d22;
+    --xs-paper-ch: 27 29 34;
+    --xs-b: #00a4dc;
+    --xs-r: 6px;
+    --xs-rb: 6px;
+    --xs-lift: none;
+    --xs-shadow: none;
+    --xs-raise: none;
+}
+
+html[data-xs="dinamik"] {
+    --xs-bg: #0b0d13;
+    --xs-bg2: #10131d;
+}
+
+html[data-xs="solen"] {
+    --xs-bg: #0b0716;
+    --xs-bg2: #1a0f33;
+    --xs-paper: #1e1433;
+    --xs-paper-ch: 30 20 51;
+    --xs-a: #ff5cab;
+    --xs-a-ch: 255 92 171;
+    --xs-a-dark: #d93f8c;
+    --xs-a-light: #ff9ccd;
+    --xs-b: #7a6bff;
+    --xs-line: rgba(255, 255, 255, .13);
+    --xs-r: 18px;
+    --xs-lift: translateY(-5px) scale(1.05);
+    --xs-raise: 0 18px 44px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 92, 171, .38);
+    --xs-ring: #ff9ccd;
+    --xs-title: 800;
+    --xs-title-size: 1.65em;
+}
+
+html[data-xs="sinema"] {
+    --xs-bg: #000;
+    --xs-bg2: #000;
+    --xs-paper: #15130f;
+    --xs-paper-ch: 21 19 15;
+    --xs-a: #e8b64c;
+    --xs-a-ch: 232 182 76;
+    --xs-a-dark: #c2922e;
+    --xs-a-light: #f6d68f;
+    --xs-b: #f6d68f;
+    --xs-text: #f6f1e6;
+    --xs-muted: rgba(246, 241, 230, .68);
+    --xs-line: rgba(232, 182, 76, .18);
+    --xs-r: 4px;
+    --xs-rb: 4px;
+    --xs-lift: scale(1.04);
+    --xs-ring: #e8b64c;
+    --xs-title: 600;
+    --xs-title-size: 1.35em;
+}
+
+html[data-xs="cam"] {
+    --xs-bg: #0f1620;
+    --xs-bg2: #1c2a3a;
+    --xs-paper: #1d2834;
+    --xs-paper-ch: 29 40 52;
+    --xs-a: #9edcff;
+    --xs-a-ch: 158 220 255;
+    --xs-a-dark: #73bfe8;
+    --xs-a-light: #cdeeff;
+    --xs-b: #c9b8ff;
+    --xs-line: rgba(255, 255, 255, .18);
+    --xs-soft: rgba(255, 255, 255, .11);
+    --xs-soft2: rgba(255, 255, 255, .2);
+    --xs-r: 16px;
+    --xs-title: 600;
+}
+
+html[data-xs="gece"] {
+    --xs-bg: #08101f;
+    --xs-bg2: #101d38;
+    --xs-paper: #13203a;
+    --xs-paper-ch: 19 32 58;
+    --xs-a: #7db2ff;
+    --xs-a-ch: 125 178 255;
+    --xs-a-dark: #5790e2;
+    --xs-a-light: #b3d2ff;
+    --xs-b: #8ee3ff;
+    --xs-text: #eaf1ff;
+    --xs-muted: rgba(222, 233, 255, .7);
+    --xs-line: rgba(125, 178, 255, .17);
+    --xs-r: 10px;
+    --xs-lift: translateY(-2px) scale(1.02);
+}
+
+html[data-xs="zumrut"] {
+    --xs-bg: #06120e;
+    --xs-bg2: #0c231b;
+    --xs-paper: #10261e;
+    --xs-paper-ch: 16 38 30;
+    --xs-a: #3ad696;
+    --xs-a-ch: 58 214 150;
+    --xs-a-dark: #23ad75;
+    --xs-a-light: #8df0c4;
+    --xs-b: #c8e66a;
+    --xs-text: #edf9f3;
+    --xs-muted: rgba(226, 246, 236, .7);
+    --xs-line: rgba(58, 214, 150, .17);
+    --xs-r: 10px;
+    --xs-lift: translateY(-2px) scale(1.02);
+}
+
+html[data-xs="gunbatimi"] {
+    --xs-bg: #150a12;
+    --xs-bg2: #3a1522;
+    --xs-paper: #2a141f;
+    --xs-paper-ch: 42 20 31;
+    --xs-a: #ff9457;
+    --xs-a-ch: 255 148 87;
+    --xs-a-dark: #e07334;
+    --xs-a-light: #ffc09a;
+    --xs-b: #ff5577;
+    --xs-text: #fff3ec;
+    --xs-muted: rgba(255, 233, 222, .72);
+    --xs-line: rgba(255, 148, 87, .18);
+    --xs-r: 14px;
+}
+
+html[data-xs="sade"] {
+    --xs-bg: #121212;
+    --xs-bg2: #121212;
+    --xs-paper: #1d1d1d;
+    --xs-paper-ch: 29 29 29;
+    --xs-a: #fff;
+    --xs-a-ch: 255 255 255;
+    --xs-a-dark: #d0d0d0;
+    --xs-a-light: #fff;
+    --xs-b: #fff;
+    --xs-r: 3px;
+    --xs-rb: 3px;
+    --xs-lift: none;
+    --xs-shadow: none;
+    --xs-raise: none;
+    --xs-title: 500;
+    --xs-title-size: 1.2em;
+}
+
+/* ---------- Zemin ---------- */
+
+html[data-xs] .backgroundContainer {
+    background-color: var(--xs-bg);
+    background-image: linear-gradient(165deg, var(--xs-bg2) 0%, var(--xs-bg) 55%);
+}
+
+html[data-xs] .backgroundContainer.withBackdrop {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, .45) 0%, var(--xs-bg) 88%);
+    opacity: 1;
+}
+
+.xs-amb { display: none; }
+
+html[data-xs-fx~="ambient"] .xs-amb,
+html[data-xs-fx~="aurora"] .xs-amb {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+html.transparentDocument .xs-amb { display: none !important; }
+
+.xs-amb-light {
+    position: absolute;
+    top: -25%;
+    left: -10%;
+    width: 120%;
+    height: 120%;
+    opacity: 0;
+    transition: opacity 1s ease-out;
+}
+
+.xs-amb-light.xs-on { opacity: .42; }
+html[data-xs="solen"] .xs-amb-light.xs-on { opacity: .45; }
+
+.xs-amb-aurora { display: none; }
+
+html[data-xs-fx~="aurora"] .xs-amb-aurora {
+    display: block;
+    position: absolute;
+    top: -30%;
+    left: -30%;
+    width: 160%;
+    height: 160%;
+    opacity: .5;
+    background:
+        radial-gradient(closest-side, rgba(255, 92, 171, .34), rgba(255, 92, 171, 0)) 12% 18% / 62% 62% no-repeat,
+        radial-gradient(closest-side, rgba(122, 107, 255, .42), rgba(122, 107, 255, 0)) 88% 22% / 66% 66% no-repeat,
+        radial-gradient(closest-side, rgba(0, 190, 220, .24), rgba(0, 190, 220, 0)) 50% 96% / 70% 60% no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-xs-fx~="aurora"].layout-desktop .xs-amb-aurora {
+        animation: xs-drift 38s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes xs-drift {
+    from { transform: translate3d(-4%, -3%, 0) rotate(-4deg); }
+    to { transform: translate3d(5%, 4%, 0) rotate(7deg); }
+}
+
+/* ---------- Ust cubuk ---------- */
+
+html[data-xs] .skinHeader-withBackground:not(.osdHeader) { background: var(--xs-bg); }
+
+html[data-xs] .skinHeader.semiTransparent:not(.osdHeader) {
+    background: linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, 0));
+}
+
+html[data-xs-fx~="glass"].layout-desktop .skinHeader-withBackground:not(.osdHeader):not(.semiTransparent) {
+    background: rgba(var(--xs-paper-ch) / .62);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    backdrop-filter: blur(22px) saturate(1.4);
+}
+
+html[data-xs] .MuiAppBar-root .MuiButton-root { border-radius: var(--xs-rb); }
+
+html[data-xs] .emby-tab-button-active {
+    color: var(--xs-text);
+    box-shadow: inset 0 -.14em 0 var(--xs-a);
+}
+
+/* ---------- Basliklar ---------- */
+
+html[data-xs] .sectionTitle {
+    color: var(--xs-text);
+    font-weight: var(--xs-title);
+    letter-spacing: -.01em;
+}
+
+html[data-xs] .sectionTitle-cards { font-size: var(--xs-title-size); }
+
+/* ---------- Kartlar ---------- */
+
+html[data-xs].layout-desktop .card { contain: layout style; }
+
+html[data-xs] .cardScalable { border-radius: var(--xs-r); }
+
+html[data-xs] .cardBox:not(.visualCardBox) .cardPadder,
+html[data-xs] .cardContent-shadow { box-shadow: var(--xs-shadow); }
+
+html[data-xs] .cardBox:not(.visualCardBox) .cardPadder { background-color: var(--xs-paper); }
+
+/* Buyuyen kartin golgesi basligin ustune dusmesin */
+html[data-xs].layout-desktop .card-hoverable:hover .cardText { position: relative; z-index: 1; }
+
+html[data-xs] .cardText-first { padding-top: .55em; font-weight: 600; }
+html[data-xs] .cardText-first .textActionButton,
+html[data-xs] .cardText-first .textActionButton:hover { color: var(--xs-text); opacity: 1; }
+
+html[data-xs] .visualCardBox { background-color: var(--xs-paper); box-shadow: var(--xs-shadow); }
+
+html[data-xs] .cardOverlayContainer {
+    background: linear-gradient(0deg, rgba(0, 0, 0, .78), rgba(0, 0, 0, .12) 62%);
+}
+
+html[data-xs] .cardOverlayFab-primary,
+html[data-xs] .cardOverlayFab-primary.paper-icon-button-light:hover:not(:disabled) {
+    background-color: var(--xs-a);
+    color: var(--xs-on);
+    border-radius: 50%;
+}
+
+html[data-xs].layout-desktop .cardScalable { transition: transform .28s var(--xs-ease), box-shadow .28s ease-out; }
+
+html[data-xs].layout-desktop .card-hoverable:hover,
+html[data-xs].layout-desktop .card-hoverable:focus-within { z-index: 2; }
+
+html[data-xs].layout-desktop .card-hoverable:hover .cardScalable { box-shadow: var(--xs-raise); }
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-xs-fx~="motion"].layout-desktop .card-hoverable:hover .cardScalable { transform: var(--xs-lift); }
+    html[data-xs-fx~="motion"].layout-desktop .card-hoverable:active .cardScalable { transform: scale(.985); }
+    html[data-xs-fx~="motion"].layout-mobile .card:active .cardScalable { transform: scale(.97); transition: transform .12s ease-out; }
+}
+
+/* Klavye ile gezinirken (bilgisayar) acik bir halka */
+html[data-xs].layout-desktop .card a.cardImageContainer:focus-visible {
+    outline: 3px solid var(--xs-ring);
+    outline-offset: -3px;
+}
+
+/* Sinema: secilen kart aydinlik, digerleri los */
+html[data-xs-fx~="spot"].layout-desktop .itemsContainer .card { transition: opacity .35s ease-out; }
+html[data-xs-fx~="spot"].layout-desktop .itemsContainer:hover .card:not(:hover) { opacity: .42; }
+html[data-xs-fx~="spot"].layout-tv .itemsContainer:focus-within .card:not(:focus) { opacity: .5; }
+
+/* TV: secili kart uzaktan belli olsun */
+html[data-xs].layout-tv .card:focus .cardBox:not(.visualCardBox) .cardScalable,
+html[data-xs].layout-tv .card:focus .visualCardBox {
+    box-shadow: 0 0 0 .22em var(--xs-ring), 0 .8em 2em rgba(0, 0, 0, .6);
+}
+
+html[data-xs].layout-tv .card:focus .cardText-first { color: var(--xs-text); }
+html[data-xs="performans"].layout-tv .card.show-animation .cardBox { transition: none; will-change: auto; }
+html[data-xs="performans"].layout-tv .card:focus .cardBox:not(.visualCardBox) .cardScalable { box-shadow: 0 0 0 .22em var(--xs-ring); }
+
+/* Sade: yazilar sola yasli */
+html[data-xs="sade"] .cardText,
+html[data-xs="sade"] .cardTextCentered,
+html[data-xs="sade"] .cardTextCentered > .textActionButton { text-align: left !important; }
+html[data-xs="sade"] .cardText-first { font-weight: 500; }
+
+/* Ilerleme ve izlendi isaretleri */
+html[data-xs] .itemProgressBar {
+    height: .34em;
+    margin: 0 .5em .5em;
+    border-radius: 1em;
+    overflow: hidden;
+    background: rgba(0, 0, 0, .55);
+}
+
+html[data-xs] .itemProgressBarForeground {
+    border-radius: 1em;
+    background: linear-gradient(90deg, var(--xs-a), var(--xs-b));
+}
+
+html[data-xs] .itemLinearProgress { background-color: rgba(0, 0, 0, .55); }
+html[data-xs] .itemLinearProgress .MuiLinearProgress-bar { background: linear-gradient(90deg, var(--xs-a), var(--xs-b)); }
+
+html[data-xs] .itemProgressBarForeground-recording { background: #e05757; }
+
+/* ---------- Dugmeler ve alanlar ---------- */
+
+html[data-xs] .raised,
+html[data-xs] .button-submit,
+html[data-xs] .button-cancel { border-radius: var(--xs-rb); }
+
+html[data-xs] .raised:not(.button-submit):not(.button-delete) {
+    background: var(--xs-soft);
+    color: var(--xs-text);
+    box-shadow: inset 0 0 0 1px var(--xs-line);
+}
+
+html[data-xs] .raised:not(.button-submit):not(.button-delete):hover { background: var(--xs-soft2); }
+
+html[data-xs].layout-tv .raised:not(.button-submit):not(.button-delete):focus,
+html[data-xs] .button-submit { background: var(--xs-a); color: var(--xs-on); }
+
+html[data-xs] .emby-button,
+html[data-xs] .paper-icon-button-light { transition: background-color .18s ease-out, color .18s ease-out, transform .18s ease-out; }
+
+html[data-xs].layout-desktop .emby-button:focus-visible,
+html[data-xs].layout-desktop .paper-icon-button-light:focus-visible { box-shadow: 0 0 0 2px var(--xs-ring); }
+
+html[data-xs="performans"] .emby-button,
+html[data-xs="performans"] .paper-icon-button-light { transition: none; }
+
+html[data-xs] .emby-input,
+html[data-xs] .emby-textarea,
+html[data-xs] .emby-select-withcolor { border-radius: calc(var(--xs-r) * .6); border-width: 1px; }
+
+/* ---------- Ayrinti sayfasi ---------- */
+
+html[data-xs].layout-desktop .detailRibbon {
+    background: linear-gradient(180deg, transparent, var(--xs-bg) 96%);
+}
+
+html[data-xs].layout-mobile .detailRibbon { background: transparent; }
+
+html[data-xs].layout-mobile .itemBackdrop:before {
+    background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, 0) 4rem, rgba(0, 0, 0, 0) 45%, var(--xs-bg) 100%);
+}
+
+html[data-xs] .detailImageContainer .cardScalable { box-shadow: 0 18px 48px rgba(0, 0, 0, .6); }
+html[data-xs="performans"] .detailImageContainer .cardScalable { box-shadow: none; }
+
+html[data-xs] .itemName { color: var(--xs-text); font-weight: 800; letter-spacing: -.015em; }
+
+html[data-xs] .mediaInfoText { border-radius: .35em; }
+
+html[data-xs] .mainDetailButtons .detailButton { border-radius: 50%; }
+
+html[data-xs] .mainDetailButtons .btnPlay {
+    background: var(--xs-a);
+    background: linear-gradient(120deg, var(--xs-a), var(--xs-a-light));
+    color: var(--xs-on);
+    margin-right: .5em !important;
+}
+
+html[data-xs].layout-tv .mainDetailButtons .detailButton:focus { box-shadow: 0 0 0 .18em var(--xs-ring); }
+
+html[data-xs="performans"] .itemBackdrop { animation: none; }
+
+/* ---------- Listeler, pencereler, menuler ---------- */
+
+html[data-xs] .listItem { border-radius: calc(var(--xs-r) * .7); }
+
+html[data-xs] .dialog:not(.dialog-fixedSize):not(.dialog-fullscreen):not(.dialog-fullscreen-lowres),
+html[data-xs] .actionSheet {
+    border-radius: var(--xs-r) !important;
+    background-color: var(--xs-paper);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--xs-line);
+}
+
+html[data-xs] .formDialogHeader:not(.formDialogHeader-clear),
+html[data-xs] .formDialogFooter:not(.formDialogFooter-clear),
+html[data-xs] .collapseContent,
+html[data-xs] .paperList { background-color: var(--xs-paper); }
+
+html[data-xs] .MuiMenu-paper {
+    border-radius: var(--xs-r);
+    background-image: none;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--xs-line);
+}
+
+html[data-xs-fx~="glass"].layout-desktop .actionSheet,
+html[data-xs-fx~="glass"].layout-desktop .MuiMenu-paper {
+    background-color: rgba(var(--xs-paper-ch) / .72);
+    -webkit-backdrop-filter: blur(26px) saturate(1.4);
+    backdrop-filter: blur(26px) saturate(1.4);
+}
+
+html[data-xs] .toast { border-radius: var(--xs-r); box-shadow: var(--xs-raise); }
+html[data-xs] .upNextContainer { border-radius: var(--xs-r); }
+
+/* ---------- Oynatici ---------- */
+
+html[data-xs] .mdl-slider-background-lower { background: var(--xs-a); }
+html[data-xs] .mdl-slider-background-flex { height: .28em; margin-top: -.14em; border-radius: 1em; }
+html[data-xs] .mdl-slider::-webkit-slider-thumb { background: var(--xs-text); }
+html[data-xs] .mdl-slider::-moz-range-thumb { background: var(--xs-text); }
+
+/* ---------- Canli TV rehberi ---------- */
+
+html[data-xs] .programCell { border-radius: calc(var(--xs-r) * .5); }
+html[data-xs] .programCell-active { background: var(--xs-soft2) !important; }
+html[data-xs] .programCell:focus { background-color: var(--xs-a) !important; }
+
+/* ---------- Kaydirma cubugu ---------- */
+
+html[data-xs].layout-desktop * { scrollbar-color: var(--xs-soft2) transparent; }
+
+/* ---------- Giris hareketi (yalnizca bilgisayar ve telefon) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-xs-fx~="motion"]:not(.layout-tv) .homeSectionsContainer > .verticalSection { animation: xs-rise .5s var(--xs-ease) backwards; }
+    html[data-xs-fx~="motion"]:not(.layout-tv) .homeSectionsContainer > .verticalSection:nth-child(2) { animation-delay: .06s; }
+    html[data-xs-fx~="motion"]:not(.layout-tv) .homeSectionsContainer > .verticalSection:nth-child(3) { animation-delay: .12s; }
+    html[data-xs-fx~="motion"]:not(.layout-tv) .homeSectionsContainer > .verticalSection:nth-child(n+4) { animation-delay: .18s; }
+    html[data-xs-fx~="motion"]:not(.layout-tv) .detailPagePrimaryContent { animation: xs-rise .5s var(--xs-ease) backwards; }
+}
+
+@keyframes xs-rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- Izlerken liste (LiveTvRemote.js) ---------- */
+
+html[data-xs] .xsl-active .xsl-sel { background: var(--xs-a); color: var(--xs-on); }
+html[data-xs] .xsl-here .xsl-name,
+html[data-xs] .xsl-now { color: var(--xs-a-light); }
+html[data-xs] .xsl-bar div { background: var(--xs-a); }
+html[data-xs] .xsl-active .xsl-sel .xsl-now,
+html[data-xs] .xsl-active .xsl-sel.xsl-here .xsl-name { color: var(--xs-on); }
+html[data-xs] .xsl-active .xsl-sel .xsl-bar div { background: var(--xs-on); }
+
+/* ---------- Tema secimi (kullanici ayarlari sayfasi) ---------- */
+
+.xs-pick { margin: 0 0 2em; }
+.xs-pick-note { margin: 0 0 1em; opacity: .75; }
+
+.xs-pick-list {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin: 0 -.4em;
+}
+
+.xs-pick-item {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-justify-content: flex-start;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    width: 12.6em;
+    margin: .4em;
+    padding: .7em;
+    border: .14em solid rgba(255, 255, 255, .14);
+    border-radius: .9em;
+    background: rgba(255, 255, 255, .05);
+    color: #fff;
+    text-align: left;
+    vertical-align: top;
+    font: inherit;
+    cursor: pointer;
+    outline: none;
+}
+
+.xs-pick-item:hover { background: rgba(255, 255, 255, .11); }
+.xs-pick-item[aria-pressed="true"] { border-color: #00a4dc; border-color: var(--xs-a, #00a4dc); }
+.xs-pick-item:focus { border-color: #fff; background: rgba(255, 255, 255, .16); }
+
+.xs-pick-shot { position: relative; display: block; -webkit-flex: none; flex: none; height: 4.6em; border-radius: .5em; overflow: hidden; }
+.xs-pick-shot i { position: absolute; bottom: .6em; width: 2.1em; height: 2.7em; }
+.xs-pick-shot i:nth-child(1) { left: .7em; }
+.xs-pick-shot i:nth-child(2) { left: 3.2em; }
+.xs-pick-shot i:nth-child(3) { left: 5.7em; }
+.xs-pick-shot b { position: absolute; left: .7em; top: .5em; width: 3.4em; height: .34em; border-radius: 1em; }
+.xs-pick-name { display: block; margin-top: .6em; font-weight: 700; }
+.xs-pick-desc { display: block; font-size: .84em; line-height: 1.35; opacity: .75; }
+.xs-pick-item[aria-pressed="true"] .xs-pick-name:after { content: " \2713"; color: #4cc9f5; color: var(--xs-a-light, #4cc9f5); }
+
+@media (max-width: 32em) {
+    .xs-pick-item { width: calc(50% - .8em); }
+}

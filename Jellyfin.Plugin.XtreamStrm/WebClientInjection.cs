@@ -51,6 +51,8 @@ public class WebClientInjectionMiddleware
 {
     public const string ScriptTag = "<script src=\"../XtreamStrm/LiveTvRemote.js\"></script>";
 
+    private const string StyleTag = "<link rel=\"stylesheet\" href=\"../XtreamStrm/Themes.css\">";
+
     private readonly RequestDelegate _next;
 
     public WebClientInjectionMiddleware(RequestDelegate next)
@@ -105,6 +107,12 @@ public class WebClientInjectionMiddleware
             html = at >= 0 ? html.Insert(at, ScriptTag) : html + ScriptTag;
         }
 
+        var head = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        if (head >= 0 && Plugin.Instance?.Configuration.Themes == true && !html.Contains(StyleTag, StringComparison.Ordinal))
+        {
+            html = html.Insert(head, StyleTag);
+        }
+
         var bytes = Encoding.UTF8.GetBytes(html);
         response.Headers.Remove(HeaderNames.ETag);
         response.Headers.Remove(HeaderNames.LastModified);
@@ -114,7 +122,7 @@ public class WebClientInjectionMiddleware
 
     private static bool ShouldInject(HttpRequest request)
     {
-        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay))
+        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes))
         {
             return false;
         }
