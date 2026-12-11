@@ -44,8 +44,9 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
   - **Web oynatıcı:** uygulama `NativeShell`'i iki adımda kuruyor (`AppHost` sonradan ekleniyor); betik yalnızca ilk adımı yakaladığı için `remotevideo` desteği eklenmiyor, Jellyfin web yayını "oynatılamaz" sayıp başlatmıyordu. Artık her okumada da bakılıyor.
   - **Uygulamanın kendi oynatıcısı:** adresinde Jellyfin öğe kimliği olmayan her yayını hata sayıyor; iki denemeden sonra yayını sunucu dönüştürüyordu. Artık `/Videos/{id}/stream.xtreamts` üzerinden sağlayıcının `.ts` adresine yönlendiriliyor, sunucuda dönüştürme yok.
 - Android uygulamasında canlı kanallar ayar değiştirmeden web oynatıcıda (listeyle) açılıyor; başlamayan ya da sesi/görüntüsü çözülmeyen kanal kendiliğinden uygulamanın oynatıcısına geçiyor. Film/dizide uygulamanın oynatıcısı kalıyor (liste için "Web oynatıcı" seçilmeli).
-- Test: yalıtılmış Jellyfin kopyası + yerel sahte sağlayıcı + uygulamanın gerçek kabuk dosyaları (nativeshell.js, ExoPlayerPlugin.js) Chrome'da: normal kanal, AC3 sesli kanal, hiç başlamayan kanal, dokununca düğme ve liste. Uygulama istekleri: oturumsuz 401, oturumla 302 → `.ts`; TV ve tarayıcı yanıtı değişmedi. Gerçek tablette henüz denenmedi.
-- Test (yayından önce): gerçek verili deneme sayfası, 390×700 ve 844×390 çerçevelerde canlı, film, dizi; kaydırma, seçme, döndürme, Geri, ✕. TV ve bilgisayar görünümü yeniden denendi, değişmedi. Gerçek telefon/tablette henüz denenmedi.
+- Test: yalıtılmış Jellyfin kopyası + yerel sahte sağlayıcı + uygulamanın gerçek kabuk dosyaları (nativeshell.js, ExoPlayerPlugin.js) Chrome'da: normal kanal, AC3 sesli kanal, hiç başlamayan kanal, dokununca düğme ve liste. Uygulama istekleri: oturumsuz 401, oturumla 302 → `.ts`; TV ve tarayıcı yanıtı değişmedi.
+- **Gerçek cihazlarda doğrulandı (12.12.2026, kullanıcı):** Samsung tablette (A HABER HD → TV100 HD → NATIONAL GEOGRAPHIC 4K) ve iPhone'da (A HABER HD → SOZCU SZC TV HD) "Kanallar" düğmesi çıktı, kanal geçişi çalıştı. Sunucu günlüğü: hepsi doğrudan sağlayıcıdan, dönüştürme yok.
+- Test (yayından önce): gerçek verili deneme sayfası, 390×700 ve 844×390 çerçevelerde canlı, film, dizi; kaydırma, seçme, döndürme, Geri, ✕. TV ve bilgisayar görünümü yeniden denendi, değişmedi.
 
 ## 1.5.22.0 — Liste bilgisayardaki tarayıcıda da
 
@@ -278,7 +279,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- Telefon/tablet listesi (1.5.23.0) iPhone'da ve Samsung tablette denenecek.
+- Telefon/tablette film ve dizi izlerken liste ile Android uygulamasının kendi oynatıcısına geçiş (web oynatıcının açamadığı kanal) gerçek cihazda henüz denenmedi.
 - Android uygulamasının kendi oynatıcısında film/dizi (`.strm`) aynı adres denetimi yüzünden sunucu üzerinden oynuyor olabilir; denenip gerekirse canlıdaki yönlendirme oraya da uygulanacak.
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - http adresle açılan tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K). https adresle (1.5.18.0) Jellyfin sesi çevirdiği için açılır. http sayfa için de istenirse aynı yol kullanılabilir (kullanıcıya soruldu).
