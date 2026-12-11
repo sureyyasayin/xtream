@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,12 +27,14 @@ public partial class StreamController : ControllerBase
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILibraryManager _libraryManager;
+    private readonly ISessionManager _sessionManager;
     private readonly ILogger<StreamController> _logger;
 
-    public StreamController(IHttpClientFactory httpClientFactory, ILibraryManager libraryManager, ILogger<StreamController> logger)
+    public StreamController(IHttpClientFactory httpClientFactory, ILibraryManager libraryManager, ISessionManager sessionManager, ILogger<StreamController> logger)
     {
         _httpClientFactory = httpClientFactory;
         _libraryManager = libraryManager;
+        _sessionManager = sessionManager;
         _logger = logger;
     }
 
@@ -93,6 +96,35 @@ public partial class StreamController : ControllerBase
             _ => client.LiveUrl(id, ext)
         };
         Response.Headers.CacheControl = "no-store";
+
+        // Canli kanal saglayicida acilmiyorsa ayni kanalin yedegine gec, cihaza mesaj goster.
+        if (kind == "live" && cfg.LiveFallback)
+        {
+            var clientIp = HttpContext.Connection.RemoteIpAddress;
+            var r = await LiveFallback.ResolveAsync(client, id, ext, Request.Headers.UserAgent.ToString(), _logger, HttpContext.RequestAborted).ConfigureAwait(false);
+            if (r.Failed)
+            {
+                var text = r.ProviderBusy
+                    ? "Sağlayıcı kanal açmayı kısa süreliğine durdurdu (kanallar çok hızlı değiştirilmiş olabilir). 1 dakika bekleyip tekrar deneyin."
+                    : $"{r.OriginalName ?? "Bu kanal"} şu an sağlayıcıda açılmıyor{(r.OriginalName == null ? string.Empty : " ve açılan bir yedeği yok")}. Biraz sonra tekrar deneyin.";
+                LiveFallback.Notify(_sessionManager, id, clientIp, text, _logger, TimeSpan.FromSeconds(1.5));
+                Response.Headers.RetryAfter = "60";
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+
+            if (r.FallbackName != null)
+            {
+                LiveFallback.Notify(_sessionManager, id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.", _logger, TimeSpan.Zero);
+            }
+
+            target = r.Url;
+
+            // Saglayicinin verdigi yayin sunucusu adresi ev agindaki cihazda calisir; cihaz ilk adimi tekrarlamaz.
+            if (!cfg.ProxyStreams && r.Location != null && LiveFallback.IsLocal(clientIp))
+            {
+                return Redirect(r.Location);
+            }
+        }
 
         if (!cfg.ProxyStreams)
         {

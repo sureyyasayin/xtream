@@ -39,6 +39,7 @@ public class LiveTvSync
             TryDelete(m3uPath);
             TryDelete(epgPath);
             TryDelete(plugin.LiveCategoriesPath);
+            TryDelete(plugin.LiveFallbacksPath);
             return (0, removed);
         }
 
@@ -65,6 +66,7 @@ public class LiveTvSync
         var selectedCats = new HashSet<string>(cfg.LiveCategoryIds, StringComparer.Ordinal);
         var buckets = new Dictionary<string, List<LiveChannel>>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var others = new List<LiveFallbackChannel>();
         using (var doc = await client.GetAsync("get_live_streams", null, ct).ConfigureAwait(false))
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Array)
@@ -79,6 +81,11 @@ public class LiveTvSync
                 var cat = XtreamClient.Str(el, "category_id");
                 var id = XtreamClient.Str(el, "stream_id");
                 var name = XtreamClient.Str(el, "name");
+                if (cat != null && !selectedCats.Contains(cat) && id != null && name != null)
+                {
+                    others.Add(new LiveFallbackChannel(id, OneLine(name)));
+                }
+
                 if (cat == null || !selectedCats.Contains(cat) || id == null || name == null || !seen.Add(id))
                 {
                     continue;
@@ -144,6 +151,17 @@ public class LiveTvSync
         }
 
         WriteIfChanged(plugin.LiveCategoriesPath, JsonSerializer.Serialize(groups));
+
+        // Secili kanallarin baska kategorilerdeki surumleri (TARIH TV UHD secili -> TARIH TV HD): kanal
+        // saglayicida acilmazsa yedek olarak kullanilir. Yalnizca adi secili bir kanalla eslesenler saklanir.
+        var keys = new HashSet<string>(
+            buckets.Values.SelectMany(l => l).Select(c => LiveFallback.Parse(c.Name).Key).Where(k => k.Length > 0),
+            StringComparer.Ordinal);
+        var fallbacks = others
+            .Where(o => !seen.Contains(o.Id) && keys.Contains(LiveFallback.Parse(o.Name).Key))
+            .DistinctBy(o => o.Id)
+            .ToList();
+        WriteIfChanged(plugin.LiveFallbacksPath, JsonSerializer.Serialize(fallbacks));
 
         var changed = false;
         var content = sb.ToString();
@@ -374,6 +392,9 @@ public class LiveTvSync
 
     /// <summary>Kumanda betiginin kullandigi kategori ve numara araligi.</summary>
     public sealed record LiveCategory(string Name, int First, int Last);
+
+    /// <summary>Yedek kanal adayi (secilmeyen kategoriden).</summary>
+    public sealed record LiveFallbackChannel(string Id, string Name);
 
     private static string Attr(string value) => OneLine(value).Replace('"', '\'');
 

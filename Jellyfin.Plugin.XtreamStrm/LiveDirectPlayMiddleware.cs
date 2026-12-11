@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.XtreamStrm.Configuration;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
@@ -74,7 +75,7 @@ public partial class LiveDirectPlayMiddleware
     [GeneratedRegex(@"/Items/([0-9a-fA-F-]{32,36})/PlaybackInfo$", RegexOptions.IgnoreCase)]
     private static partial Regex PlaybackInfoItem();
 
-    public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager)
+    public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager, IAuthorizationContext authorizationContext)
     {
         var request = context.Request;
         var cfg = Plugin.Instance?.Configuration;
@@ -111,6 +112,18 @@ public partial class LiveDirectPlayMiddleware
             SkipServerOpen(request, body);
         }
 
+        // Kanal saglayicida acilmazsa mesaj bu cihaza gonderilir (LiveFallback).
+        string? deviceId = null;
+        try
+        {
+            var auth = await authorizationContext.GetAuthorizationInfo(context).ConfigureAwait(false);
+            deviceId = auth.IsAuthenticated ? auth.DeviceId : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Xtream STRM: cihaz bilgisi okunamadi: {Error}", ex.Message);
+        }
+
         request.Headers.Remove(HeaderNames.AcceptEncoding);
         var response = context.Response;
         var original = response.Body;
@@ -132,7 +145,7 @@ public partial class LiveDirectPlayMiddleware
         {
             try
             {
-                var rewritten = Rewrite(bytes, cfg, isTv);
+                var rewritten = Rewrite(bytes, cfg, isTv, deviceId);
                 if (rewritten != null)
                 {
                     bytes = rewritten;
@@ -182,7 +195,7 @@ public partial class LiveDirectPlayMiddleware
         }
     }
 
-    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv)
+    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
         {
@@ -223,6 +236,7 @@ public partial class LiveDirectPlayMiddleware
             }
 
             source["Path"] = links.Live(id, ext);
+            LiveFallback.NoteRequest(id, deviceId);
             source["Container"] = ext == "m3u8" ? "hls" : "mpegts";
             source["Protocol"] = "Http";
             source["IsRemote"] = true;

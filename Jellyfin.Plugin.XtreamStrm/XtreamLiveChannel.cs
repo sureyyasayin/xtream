@@ -150,6 +150,9 @@ public partial class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, I
     [GeneratedRegex(@"/live/[^/]+/[^/]+/(\d+)\.([A-Za-z0-9]+)$")]
     private static partial Regex LivePath();
 
+    /// <summary>Kullanicinin sectigi canli kanallar (live.m3u; yedek kanal aramasi icin).</summary>
+    internal static IReadOnlyList<Entry> Entries() => Load();
+
     /// <summary>Senkronizasyonun yazdigi M3U dosyasini okur (degismedikce bellekten).</summary>
     private static List<Entry> Load()
     {
@@ -206,5 +209,5 @@ public partial class XtreamLiveChannel : IChannel, IRequiresMediaInfoCallback, I
         return list;
     }
 
-    private sealed record Entry(string ItemId, string StreamId, string Ext, int Number, string Name, string Group, string? Logo);
+    internal sealed record Entry(string ItemId, string StreamId, string Ext, int Number, string Name, string Group, string? Logo);
 }

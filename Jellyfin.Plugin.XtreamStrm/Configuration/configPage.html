@@ -100,6 +100,11 @@
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">Bir kanal kısa sürede çok sık açılmak istenirse ya da sağlayıcı reddederse canlı TV 1,5–3 dakika sağlayıcıya hiç bağlanmaz. Bu sürede kanal açılmaz; sonra normal çalışır.</div>
                 <label class="checkboxContainer">
+                    <input id="xsLiveFallback" type="checkbox" is="emby-checkbox" />
+                    <span>Kanal açılmazsa aynı kanalın HD/yedek sürümünü aç ve ekranda bilgi ver</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Sağlayıcı bir kanalı vermezse (ör. TARİH TV UHD) seçili kanallarınızdan aynı adlı yedek ya da başka kaliteli sürüm (TARİH TV HD) açılır ve TV'de/tarayıcıda kısa bir mesaj çıkar. Yedeği de yoksa nedeni mesajla söylenir. Açılıştan önce sağlayıcıya yalnızca adres sorulur, yayın sunucudan geçmez.</div>
+                <label class="checkboxContainer">
                     <input id="xsTvDirect" type="checkbox" is="emby-checkbox" />
                     <span>LG TV film, dizi ve kanalları doğrudan Xtream'den açsın (Jellyfin kapansa da oynatma sürer)</span>
                 </label>
@@ -282,6 +287,7 @@
                     $(page, '#xsLiveTunerCount').value = c.LiveTunerCount || 0;
                     $(page, '#xsLiveDirect').checked = c.LiveDirectPlay !== false;
                     $(page, '#xsLiveGuard').checked = c.LiveRetryGuard !== false;
+                    $(page, '#xsLiveFallback').checked = c.LiveFallback !== false;
                     $(page, '#xsTvDirect').checked = c.TvDirectPlay !== false;
                     $(page, '#xsLiveRemote').checked = c.LiveRemoteControl !== false;
                     $(page, '#xsLiveRemoteArrows').checked = c.LiveRemoteArrows !== false;
@@ -327,6 +333,7 @@
                     c.LiveTunerCount = parseInt($(page, '#xsLiveTunerCount').value, 10) || 0;
                     c.LiveDirectPlay = $(page, '#xsLiveDirect').checked;
                     c.LiveRetryGuard = $(page, '#xsLiveGuard').checked;
+                    c.LiveFallback = $(page, '#xsLiveFallback').checked;
                     c.TvDirectPlay = $(page, '#xsTvDirect').checked;
                     c.LiveRemoteControl = $(page, '#xsLiveRemote').checked;
                     c.LiveRemoteArrows = $(page, '#xsLiveRemoteArrows').checked;

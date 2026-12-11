@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.14.0 | 11.12.2026 | Kanal sağlayıcıda açılmazsa aynı kanalın yedeği/başka kalitesi açılır, ekranda mesaj |
 | 1.5.13.0 | 11.12.2026 | Canlı TV ve 4K kanallar cihazda doğrudan sağlayıcıdan; sunucu yayına dokunmaz, hızlı açılış |
 | 1.5.12.0 | 11.12.2026 | Xtream Canlı TV kutusunda kanal değişince eski yayın kapanır |
 | 1.5.11.0 | 08.12.2026 | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
@@ -26,6 +27,15 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 1.5.14.0 — Kanal açılmazsa yedeğe geçiş ve mesaj
+
+- Sorun (11.12.2026 20:55–20:57): LG TV'de UHD kanallar arasında hızlı gezinirken (1 dakikada 7 kanal) VIASAT HISTORY UHD ve TARİH TV UHD "Oynatma hatası" verdi; TARİH TV UHD ~1 dk sonra açıldı. Günlük: eklentinin koruması devreye girmemiş, TV kanalı doğrudan sağlayıcıdan açmış (1.5.13.0).
+- Tanı (sağlayıcıyla seyrek deneme): eski kanal kapanınca yenisi hemen kabul ediliyor, hatta eskisi açıkken de (tek bağlantı sınırı neden değil). VIASAT HISTORY UHD sağlayıcıda kalıcı olarak 403 veriyor (4 deneme, 20 sn arayla); aynı anda VIASAT EXPLORER UHD açılıyor. Sağlayıcının ilk adımı (`/live/...`) ya 302 ile yayın sunucusuna yönlendiriyor (0,25 sn, yayın açılmaz) ya da hemen 403 veriyor. TARİH TV UHD'nin geçici reddi büyük olasılıkla hızlı kanal değiştirmeye karşı kısa süreli engel (doğrulamak hesabı 10 dk kilitleyebileceği için denenmedi).
+- Çözüm: yeni `LiveFallback` — canlı kanal açılırken sağlayıcının ilk adımı yoklanır; reddedilirse aynı kanalın yedeği ya da başka kalitesi (önce seçili kanallar, sonra seçilmeyen kategorilerdeki aynı adlı kanallar, en fazla 3) denenir ve izleyen cihaza mesaj gönderilir. Hiçbiri açılmazsa mesaj nedeni söyler (kısa sürede birden çok kanal reddedildiyse "1 dakika bekleyin"). Ev ağındaki cihaz sağlayıcının yayın sunucusu adresine doğrudan yönlendirilir; böylece sağlayıcı kanal başına eskisi kadar istek görür. Senkronizasyon seçili kanalların diğer sürümlerini `live-fallbacks.json`'a yazar (aynı tek `get_live_streams` isteğinden, ek istek yok).
+- Yeni ayar: **Kanal açılmazsa aynı kanalın HD/yedek sürümünü aç ve ekranda bilgi ver** (`LiveFallback`, varsayılan açık).
+- Not: sağlayıcıda TARİH TV'nin HD sürümü yok; yedeği TARİH TV 4K. VIASAT HISTORY UHD → VIASAT HISTORY 4K, BEINSPORTS 1 UHD → UHD YEDEK → HD, ATV HD → ATV 4K → ATV UHD → ATV.
+- Test: sunucuda derleme (hatasız, uyarısız). Derlenmiş eklentiyle yedek seçimi sağlayıcının gerçek kanal listesiyle denendi (2005 kanal, 856 seçili; sonuçlar yukarıda). Sağlayıcının yayın sunucusu adresi başka bir LAN cihazında farklı User-Agent ile açıldı (200, video).
+
 ## 1.5.13.0 — Canlı TV doğrudan sağlayıcıdan (sunucu yükü yok)
 
 - Sorun (11.12.2026): 4K kanallar açılmıyordu, canlı TV geç açılıyordu, sunucu işlemcisi yükleniyordu. Tanı:
@@ -44,6 +54,16 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
   - İstemci `EnableDirectPlay=false` gönderince yanıt değişmiyor; filmlerin yanıtına dokunulmuyor.
   - LG TV kapalı olduğu için TV'de denenemedi (TV'ye `.ts` verildiği doğrulanmalı).
   - Not: 4K denemesinde ~80 sn sonra bir kez liste yenilemesi 403 aldı. Tek HLS oturumu sunucudan 3 dk izlendi, token süresi dolmuyor; neden, önceki testlerin bıraktığı sağlayıcı kısıtı olabilir. Testler sırasında sağlayıcı yayınları ~10 dk kısıtladı (sık deneme); testte art arda kanal açmaktan kaçın.
+
+## 11.12.2026 — Sunucu tarafı değişiklikler (eklenti dışı): gece güncellemesi
+
+Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncellesin; Radarr, Sonarr, Seerr hepsi güncellensin." Gece zinciri (TR saati):
+
+- **03:00 — WUD imaj güncellemeleri.** `:latest` imajlarda WUD güncellemeyi ancak imaj özetiyle (digest) görüyor; bu yüzden şimdiye dek hiçbir konteyner güncellenmiyordu. İzlenen 11 servise `wud.watch.digest=true` eklendi, tarama `0 */12 * * *` → `0 3 * * *`. **Jellyfin kendiliğinden güncellenmez** (`wud.trigger.exclude=docker.auto`, yalnızca bildirim): yeni Jellyfin sürümü eklentinin `targetAbi`'sini bozabilir; önce eklenti paket sürümü uyarlanır. Yedek: `backups/docker-compose.yml.bak-20261211-wud`.
+- **04:00 — eklenti senkronizasyonu + Jellyfin kütüphane taraması** (zaten vardı).
+- **05:00 — `scripts/gece-guncelle.py`** (cron `0 2 * * *` UTC, günlük `scripts/gece-guncelle.log`): Jellyfin'in görevleri bitene dek bekler; Radarr/Sonarr'daki `iptv` etiketli, izlenmeyen kayıtları Jellyfin'deki TMDb/TVDB kimliğine göre yeni klasörüne bağlar, Jellyfin'de olup Radarr/Sonarr'da olmayanları izlenmeyen olarak ekler, IPTV'den kalkanları kaydından siler (dosyaya dokunmaz); Seerr'de Jellyfin tam taraması; ardından `backups/seerr_movies.py` (eski 07:30 cron satırı kapatıldı). Silme korumalı: klasör sayısı beklenenden azsa ya da 400'den fazla silinecekse durur. Yedek: `backups/crontab.bak-20261211`.
+- İlk çalıştırma (sınır geçici 1600, öncesinde Radarr/Sonarr veritabanı yedeği `backups/arr-gece-ilk-20261211/`): Radarr 543 kayıt yeni klasöre bağlandı, 2009 eklendi (9 eklenemedi), 1490 silindi; Sonarr 90 bağlandı, 42 eklendi (2 eklenemedi), 119 silindi. Fark büyüktü çünkü 08.12'deki tek seferlik içe aktarmadan beri eşitleme yoktu (klasör adları `[tmdbid-…]` ile değişti).
+- `backups/know.py` gece çalıştırılmamalı: tüm Radarr filmlerinin kökünü değiştirip izlemeyi kapatır.
 
 ## 1.5.12.0 — Kutuda kanal değiştirme düzeltmesi
 
@@ -182,5 +202,5 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ## Sıradaki / açık işler
 
-- LG TV'de canlı TV doğrudan oynatmayı (`.ts`) ve kumandayla kanal değiştirmeyi dene; Jellyfin günlüğünde `dogrudan saglayicidan veriliyor (..., MPEG-TS)` görünmeli.
+- LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.14.0'ın yedek kanal mesajı TV'de görülmeli (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
