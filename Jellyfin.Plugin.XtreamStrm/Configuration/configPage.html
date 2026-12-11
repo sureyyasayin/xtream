@@ -118,7 +118,12 @@
                     <input id="xsLiveRemoteArrows" type="checkbox" is="emby-checkbox" />
                     <span>Yukarı / Aşağı oklarıyla da kanal değiştir (alt çubuk kapalıyken)</span>
                 </label>
-                <div class="fieldDescription" style="margin-bottom:1.5em;">Kapalıyken Yukarı / Aşağı Jellyfin'deki gibi sesi değiştirir.</div>
+                <div class="fieldDescription">Kapalıyken Yukarı / Aşağı Jellyfin'deki gibi sesi değiştirir.</div>
+                <label class="checkboxContainer">
+                    <input id="xsLiveList" type="checkbox" is="emby-checkbox" />
+                    <span>TV'de izlerken liste (ekranın solunda kanallar, filmler, bölümler)</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Canlı kanal izlerken Sol ok, film ya da dizi izlerken Yukarı ok (alt çubuk kapalıyken) listeyi açar; Sarı tuş hepsinde açar. Kumandayı işaretçi olarak kullanırken sol kenardaki düğmeye de basabilirsiniz. Önce Xtream kategorisi, sonra kanal ya da film seçilir; dizide sezonlar ve bölümler gelir. OK açar, Geri kapatır.</div>
 
                 <h3>Xtream kutuları</h3>
                 <div class="fieldDescription" style="margin-bottom:.5em;">Jellyfin'deki Filmler, Diziler ve Canlı TV olduğu gibi kalır. Bu kutular ana sayfada (Medyam) ayrıca görünür ve içerikleri Xtream kategorilerine göre, Xtream'deki sırayla listeler. Kapatılan kutu kullanıcılara gösterilmez.</div>
@@ -291,6 +296,7 @@
                     $(page, '#xsTvDirect').checked = c.TvDirectPlay !== false;
                     $(page, '#xsLiveRemote').checked = c.LiveRemoteControl !== false;
                     $(page, '#xsLiveRemoteArrows').checked = c.LiveRemoteArrows !== false;
+                    $(page, '#xsLiveList').checked = c.LiveChannelList !== false;
                     $(page, '#xsHideCreds').checked = c.HideCredentials !== false;
                     $(page, '#xsServerUrl').value = c.ServerUrl || '';
                     $(page, '#xsServerUrl').placeholder = 'Boş: yayınlanan adres (' + (ApiClient.serverAddress() || '') + ')';
@@ -337,6 +343,7 @@
                     c.TvDirectPlay = $(page, '#xsTvDirect').checked;
                     c.LiveRemoteControl = $(page, '#xsLiveRemote').checked;
                     c.LiveRemoteArrows = $(page, '#xsLiveRemoteArrows').checked;
+                    c.LiveChannelList = $(page, '#xsLiveList').checked;
                     c.HideCredentials = $(page, '#xsHideCreds').checked;
                     c.ServerUrl = $(page, '#xsServerUrl').value.trim().replace(/\/+$/, '');
                     c.ProxyStreams = $(page, '#xsProxy').checked;

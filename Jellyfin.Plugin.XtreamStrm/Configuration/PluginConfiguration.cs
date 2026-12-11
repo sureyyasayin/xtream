@@ -80,6 +80,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Kanal degistirmede CH+/CH- disinda Yukari/Asagi oklari da kullanilsin.</summary>
     public bool LiveRemoteArrows { get; set; } = true;
 
+    /// <summary>TV'de izlerken sol kenarda acilan liste: kategoriler ve kanallar/filmler, dizide sezonlar ve bolumler.</summary>
+    public bool LiveChannelList { get; set; } = true;
+
     /// <summary>
     /// TV uygulamalari (LG webOS) Xtream film, dizi ve kanallari Jellyfin uzerinden degil,
     /// dogrudan saglayicidan acsin. webOS uygulamasi kendini "uzak video oynatamaz" diye
