@@ -9,7 +9,8 @@
  *   Kirmizi / Mavi       onceki / sonraki Xtream kategorisinin ilk kanali
  *   Sol ok / Sari        kanal listesi (TV): solda kategoriler, yaninda kanallar
  *
- * Bilgisayarda ayni liste S tusuyla ya da fareyle sol kenardaki dugmeyle acilir.
+ * Bilgisayarda ayni liste S tusuyla ya da fareyle sol kenardaki dugmeyle, telefon ve tablette
+ * ekrana dokununca cikan dugmeyle acilir.
  *
  * Film ya da dizi izlerken (TV):
  *   Yukari / Sari        film listesi (kategoriler, filmler) ya da bolum listesi (sezonlar,
@@ -97,28 +98,220 @@
             host.supports = wrapped;
         }
 
+        // Android uygulamasi AppHost'u NativeShell'i atadiktan SONRA ekler; bu yuzden her okumada da bakilir.
         try {
-            if (window.NativeShell) {
-                patch(window.NativeShell);
-                return;
-            }
-            var current;
+            var current = window.NativeShell;
             Object.defineProperty(window, 'NativeShell', {
                 configurable: true,
                 enumerable: true,
-                get: function () { return current; },
+                get: function () {
+                    patch(current);
+                    return current;
+                },
                 set: function (value) {
                     current = value;
                     patch(value);
                 }
             });
         } catch (e) {
-            // Tarayici izin vermezse eski davranis surer.
+            patch(window.NativeShell);
         }
     }
 
     if (cfg.remoteVideo !== false) {
         enableRemoteVideo();
+    }
+    preferWebPlayer();
+
+    // Jellyfin Android uygulamasi videolari web arayuzunun disindaki kendi oynaticisinda (ExoPlayer)
+    // acar; kanal listesi orada cikamaz. Canli kanallar bu yuzden arayuzun icindeki oynaticida acilir.
+    // Orada baslamayan, sesi ya da goruntusu cozulemeyen kanal uygulamanin oynaticisina gecer
+    // (or. MP2 sesli ya da HEVC kanallar) ve bir hafta dogrudan orada acilir.
+    function preferWebPlayer() {
+        if (cfg.list === false) {
+            return;
+        }
+
+        var player = window.ExoPlayer;
+        var patch = function (p) {
+            if (!p || typeof p.canPlayItem !== 'function' || p.__xtream) {
+                return;
+            }
+            p.__xtream = true;
+            var original = p.canPlayItem;
+            p.canPlayItem = function (item) {
+                if (!original.apply(this, arguments)) {
+                    return false;
+                }
+                if (!isLiveItem(item) || appOnly(item.Id)) {
+                    clearInterval(watchTimer);
+                    if (onVideoPage()) {
+                        leaveVideoPage();
+                    }
+                    return true;
+                }
+                watchWebPlayer(item.Id);
+                return false;
+            };
+        };
+
+        try {
+            patch(player);
+            Object.defineProperty(window, 'ExoPlayer', {
+                configurable: true,
+                enumerable: true,
+                get: function () { return player; },
+                set: function (value) {
+                    player = value;
+                    patch(value);
+                }
+            });
+        } catch (e) {
+            // Eski davranis surer: kanal uygulamanin oynaticisinda acilir.
+        }
+    }
+
+    var APP_ONLY_KEY = 'xtreamAppOnly';
+    var appOnlyShort = {};
+    var watchTimer = null;
+
+    function readAppOnly() {
+        try {
+            return JSON.parse(localStorage.getItem(APP_ONLY_KEY)) || {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    /** Kanal uygulamanin oynaticisinda mi acilsin (web oynaticida acilmamisti). */
+    function appOnly(id) {
+        var now = Date.now();
+        return appOnlyShort[id] > now || readAppOnly()[id] > now;
+    }
+
+    function markAppOnly(id, lasting) {
+        var now = Date.now();
+        appOnlyShort[id] = now + 10 * 60 * 1000;
+        if (!lasting) {
+            return;
+        }
+        var all = readAppOnly();
+        Object.keys(all).forEach(function (k) {
+            if (!(all[k] > now)) {
+                delete all[k];
+            }
+        });
+        all[id] = now + 7 * 24 * 60 * 60 * 1000;
+        try {
+            localStorage.setItem(APP_ONLY_KEY, JSON.stringify(all));
+        } catch (e) {
+            // Yazilamazsa yalnizca bu oturumda hatirlanir.
+        }
+    }
+
+    /** Uygulamanin oynaticisi arayuzun ustunde acilir; kapaninca altinda bos video sayfasi kalmasin. */
+    function leaveVideoPage() {
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries++;
+            if (!onVideoPage() || tries > 30) {
+                clearInterval(timer);
+            } else if (!document.querySelector('video')) {
+                clearInterval(timer);
+                history.back();
+            }
+        }, 300);
+    }
+
+    /** Hic baslamayan yayinda Jellyfin siyah video katmanini kaldirmiyor; uygulamanin altinda kalmasin. */
+    function dropDeadVideo() {
+        var box = document.querySelector('.videoPlayerContainer');
+        var video = box && box.querySelector('video');
+        if (!box || onVideoPage() || (video && video.currentTime > 0)) {
+            return;
+        }
+        if (video) {
+            video.removeAttribute('src');
+            video.load();
+        }
+        box.parentNode.removeChild(box);
+        document.documentElement.classList.remove('transparentDocument');
+        document.body.classList.remove('hide-scroll');
+    }
+
+    function openInApp(id) {
+        refreshSession().then(function (s) {
+            if (!s.id) {
+                return;
+            }
+            var a = api();
+            a.ajax({
+                type: 'POST',
+                url: a.getUrl('Sessions/' + s.id + '/Playing', { playCommand: 'PlayNow', itemIds: id })
+            });
+        });
+    }
+
+    /** Web oynaticisinda acilan kanali izler; acilmazsa uygulamanin oynaticisina gecirir. */
+    function watchWebPlayer(id) {
+        var began = Date.now();
+        var playingSince = 0;
+        var pageSeen = false;
+        var startHref = location.href;
+        // Kanal degisirken eski yayinin videosu bir an daha ekrandadir; onun sayaclari sayilmaz.
+        var old = document.querySelector('video');
+        var oldSrc = old ? old.currentSrc : '';
+        clearInterval(watchTimer);
+        watchTimer = setInterval(function () {
+            var now = Date.now();
+            var video = document.querySelector('video');
+            var fresh = video && (video !== old || video.currentSrc !== oldSrc);
+            if (onVideoPage()) {
+                pageSeen = true;
+            }
+
+            if (!playingSince) {
+                if (fresh && !video.paused && video.currentTime > 0.5) {
+                    playingSince = now;
+                } else if (pageSeen && !onVideoPage()) {
+                    // Kullanici cikti ya da Jellyfin hata gosterdi: hatada bir sonraki deneme uygulamada.
+                    clearInterval(watchTimer);
+                    if (dialogOpen()) {
+                        markAppOnly(id, false);
+                    }
+                } else if (!pageSeen && location.href !== startHref) {
+                    // Yayin baslamadan baska sayfaya gecildi.
+                    clearInterval(watchTimer);
+                } else if (now - began > 15000) {
+                    // Jellyfin video sayfasina ancak yayin baslayinca gecer; o ana dek video ogesi bekler.
+                    clearInterval(watchTimer);
+                    if (onVideoPage() || video) {
+                        markAppOnly(id, false);
+                        openInApp(id);
+                        if (!pageSeen) {
+                            setTimeout(dropDeadVideo, 2500);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (!video || !onVideoPage()) {
+                clearInterval(watchTimer);
+                return;
+            }
+            if (now - playingSince < 4000) {
+                return;
+            }
+
+            clearInterval(watchTimer);
+            var audio = video.webkitAudioDecodedByteCount;
+            var picture = video.webkitVideoDecodedByteCount;
+            if ((audio === 0 && picture > 0) || (picture === 0 && audio > 0)) {
+                markAppOnly(id, true);
+                openInApp(id);
+            }
+        }, 500);
     }
 
     var ZAP_DELAY = 650;
@@ -613,7 +806,9 @@
      * Gezinme: oklar; CH+ / CH- sayfa sayfa; Kirmizi / Mavi onceki / sonraki grup
      * Kapama : Geri, Sari tus, bos alana tiklama; dokunulmazsa LIST_IDLE sonra kendisi
      *
-     * TV'de (LG webOS ya da Jellyfin'in TV gorunumu) ve bilgisayar tarayicisinda; telefonda yok.
+     * TV'de (LG webOS ya da Jellyfin'in TV gorunumu), bilgisayar tarayicisinda, telefon ve
+     * tablette (tarayici ya da arayuzu sunucudan alan Jellyfin iOS / Android uygulamasi). Dar
+     * ekranda sutunlar yan yana degil, tek tek gorunur.
      * Butun bilgiler Jellyfin'den gelir, saglayiciya istek gitmez. Yalnizca gorunen satirlar cizilir.
      * ---------------------------------------------------------------------------------------- */
     var LIST_IDLE = 30000;
@@ -696,7 +891,7 @@
         'padding:2.4vh 2.2vh;border-radius:0 1.2vh 1.2vh 0;background:rgba(10,12,16,.9);color:#fff;',
         'font-size:2.5vh;font-weight:600;cursor:pointer;transition:transform .2s ease-out}',
         '.xsl-edge.xsl-edge-on{transform:translate(0,-50%)}',
-        '.xsl-scroll{display:none}'
+        '.xsl-scroll,.xsl-btn{display:none}'
     ].join('');
 
     // Bilgisayar: fareye ozel ekler. Olculer vh yerine --xsl-u biriminden (bkz. deskUnit).
@@ -710,24 +905,52 @@
         '.xsl-scroll div{position:absolute;right:.5vh;width:.9vh;border-radius:.5vh;background:rgba(255,255,255,.6)}'
     ].join('');
 
+    // Telefon ve tablet: parmakla kaydirma, kapatma dugmesi, centik payi; dar ekranda (.xsl-one) tek sutun.
+    var TOUCH_CSS = [
+        '.xsl,.xsl *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:pan-y}',
+        '.xsl-panel{background:rgb(15,17,22);padding-left:env(safe-area-inset-left)}',
+        '.xsl-view{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}',
+        '.xsl-view::-webkit-scrollbar{display:none}',
+        '.xsl-track{transition:none}',
+        '.xsl-head{height:8.5vh;padding:0 1vh 0 3vh;align-items:center}',
+        '.xsl-title{font-size:2.9vh}',
+        '.xsl-foot{display:none}',
+        '.xsl-btn{display:flex;flex:none;align-items:center;justify-content:center;width:7vh;height:7vh;font-size:3.2vh}',
+        '.xsl-back,.xsl-cats .xsl-btn{display:none}',
+        '.xsl-one .xsl-panel{width:100%}',
+        '.xsl-one .xsl-col{position:absolute;top:0;bottom:0;left:0;right:0;width:100%;visibility:hidden;',
+        'padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}',
+        '.xsl-one.xsl-open .xsl-active{visibility:visible}',
+        '.xsl-one .xsl-back{display:flex;margin-left:-2vh;font-size:5vh;padding-bottom:.8vh}',
+        '.xsl-one .xsl-cats .xsl-btn{display:flex}',
+        '.xsl-edge{padding:2vh 1.8vh 2vh calc(1.8vh + env(safe-area-inset-left))}'
+    ].join('');
+
     function tvLayout() {
         return /Web0S|webOS|Tizen|SMART-TV|SmartTV/i.test(navigator.userAgent)
             || document.documentElement.classList.contains('layout-tv');
     }
 
-    /** Bilgisayar tarayicisi (telefon ve cok dar pencere degil). */
-    function deskLayout() {
-        return !tvLayout() && document.documentElement.classList.contains('layout-desktop')
-            && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && window.innerWidth >= 700;
+    /** Telefon ya da tablet (iPad kendini masaustu Safari olarak tanitabilir); cok dar pencere de oyle sayilir. */
+    function touchLayout() {
+        return !tvLayout() && (oneColumn() || document.documentElement.classList.contains('layout-mobile')
+            || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)
+            || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
     }
 
     function listEnabled() {
-        return cfg.list !== false && (tvLayout() || deskLayout());
+        return cfg.list !== false;
     }
 
-    /** Listenin olcu birimi: TV'de ekran yuksekliginin %1'i, yakindan bakilan bilgisayarda daha kucuk. */
+    /** Listenin olcu birimi: TV'de ekran yuksekliginin %1'i, yakindan bakilan ekranda daha kucuk. */
     function listUnit() {
-        return tvLayout() ? window.innerHeight / 100 : Math.max(6.4, Math.min(8.4, window.innerHeight * .0068));
+        return tvLayout() ? window.innerHeight / 100
+            : touchLayout() ? 6.8 : Math.max(6.4, Math.min(8.4, window.innerHeight * .0068));
+    }
+
+    /** Iki sutunun sigmadigi dar ekran (dik tutulan telefon): sutunlar tek tek gorunur. */
+    function oneColumn() {
+        return !tvLayout() && window.innerWidth < 600;
     }
 
     function el(cls, parent, text) {
@@ -743,7 +966,7 @@
     }
 
     function addListCss() {
-        var desk = !tvLayout();
+        var kind = tvLayout() ? 'tv' : touchLayout() ? 'touch' : 'desk';
         var st = document.getElementById('xslStyle');
         if (!st) {
             st = document.createElement('style');
@@ -752,15 +975,16 @@
         }
 
         // Jellyfin'in gorunumu ayarlardan degisebilir; bicim her acilista ona uyar.
-        var kind = desk ? 'desk' : 'tv';
         if (st.getAttribute('data-kind') !== kind) {
             st.setAttribute('data-kind', kind);
-            st.textContent = desk
-                ? (LIST_CSS + DESK_CSS).replace(/(-?[\d.]+)vh/g, 'calc($1 * var(--xsl-u))')
-                : LIST_CSS;
+            st.textContent = kind === 'tv' ? LIST_CSS
+                : (LIST_CSS + (kind === 'touch' ? TOUCH_CSS : DESK_CSS)).replace(/(-?[\d.]+)vh/g, 'calc($1 * var(--xsl-u))');
         }
-        if (desk) {
+        if (kind !== 'tv') {
             document.documentElement.style.setProperty('--xsl-u', listUnit() + 'px');
+        }
+        if (list) {
+            list.root.classList.toggle('xsl-one', oneColumn());
         }
     }
 
@@ -793,7 +1017,7 @@
             return Math.max(0, c.items.length * rowHeight() - view.clientHeight);
         }
 
-        function paint(jump) {
+        function paint(jump, fromScroll) {
             var h = rowHeight();
             c.top = Math.max(0, Math.min(maxTop(), c.top));
             var first = Math.max(0, Math.floor(c.top / h) - 3);
@@ -814,6 +1038,16 @@
                 rows[i].classList.toggle('xsl-sel', i === c.focus);
             }
             track.classList.toggle('xsl-jump', !!jump);
+            if (touchLayout()) {
+                // Parmakla kaydirma tarayicinindir: iz tam boyda durur, yalnizca konum esitlenir.
+                track.style.transform = '';
+                track.style.height = (c.items.length * h) + 'px';
+                if (!fromScroll && Math.abs(view.scrollTop - c.top) > 1) {
+                    view.scrollTop = c.top;
+                }
+                return;
+            }
+
             track.style.transform = 'translateY(' + (-c.top) + 'px)';
 
             var size = thumbSize();
@@ -821,6 +1055,14 @@
             thumb.style.top = (maxTop() ? c.top / maxTop() * (view.clientHeight - size) : 0) + 'px';
             bar.style.visibility = maxTop() ? '' : 'hidden';
         }
+
+        view.addEventListener('scroll', function () {
+            if (touchLayout() && Math.abs(view.scrollTop - c.top) > 1) {
+                c.top = view.scrollTop;
+                paint(true, true);
+                touchList();
+            }
+        });
 
         function thumbSize() {
             var all = c.items.length * rowHeight();
@@ -1143,6 +1385,12 @@
         return g.loading;
     }
 
+    /** Vurgulanan (dar ekranda gorunen) sutun. */
+    function markColumn(name) {
+        list.catsEl.classList.toggle('xsl-active', name === 'cats');
+        list.chansEl.classList.toggle('xsl-active', name === 'chans');
+    }
+
     function setColumn(name) {
         // Secimi bekleyen kategori varsa ogelerine gecmeden once yuklensin.
         if (name === 'chans') {
@@ -1158,8 +1406,12 @@
             if (!list.chans.items.length) {
                 // Kategori yukleniyorsa gelince gecilir (kullanici o arada baska kategoriye gecmediyse).
                 if (g && g.loading && !g.items) {
+                    if (oneColumn()) {
+                        markColumn('chans');
+                    }
                     g.loading.then(function () {
-                        if (listOpen && list.group === g && listColumn === 'cats' && g.items.length) {
+                        if (listOpen && list.group === g && listColumn === 'cats' && g.items.length
+                            && (!oneColumn() || list.chansEl.classList.contains('xsl-active'))) {
                             showGroup(g);
                             setColumn('chans');
                         }
@@ -1171,8 +1423,7 @@
 
         var mode = MODES[list.mode];
         listColumn = name;
-        list.catsEl.classList.toggle('xsl-active', name === 'cats');
-        list.chansEl.classList.toggle('xsl-active', name === 'chans');
+        markColumn(name);
         if (!tvLayout()) {
             list.foot.textContent = 'Tıklayınca açılır  ·  Oklar ve Enter da çalışır  ·  Esc: '
                 + (list.mode === 'episodes' && list.fromSeries ? 'diziler' : 'kapat');
@@ -1247,13 +1498,17 @@
         var panel = el('xsl-panel', root);
 
         var catsEl = el('xsl-col xsl-cats', panel);
-        var catTitle = el('xsl-title xsl-two', el('xsl-head', catsEl));
+        var catHead = el('xsl-head', catsEl);
+        var catTitle = el('xsl-title xsl-two', catHead);
+        el('xsl-btn xsl-close', catHead, '✕');
         var catsView = el('xsl-view', catsEl);
 
         var chansEl = el('xsl-col xsl-chans', panel);
         var head = el('xsl-head', chansEl);
+        var back = el('xsl-btn xsl-back', head, '‹');
         var chanTitle = el('xsl-title xsl-cut', head);
         var clockEl = el('xsl-clock', head);
+        el('xsl-btn xsl-close', head, '✕');
         var chansView = el('xsl-view', chansEl);
         var foot = el('xsl-foot', chansEl);
 
@@ -1270,13 +1525,18 @@
         ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'mousemove', 'pointermove', 'contextmenu'].forEach(function (t) {
             root.addEventListener(t, function (e) { e.stopPropagation(); });
         });
+        ['touchstart', 'touchmove', 'touchend'].forEach(function (t) {
+            root.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
+        });
 
         root.addEventListener('mousemove', touchList);
         root.addEventListener('click', function (e) {
             touchList();
             var before = listRequest;
-            if (!panel.contains(e.target)) {
+            if (!panel.contains(e.target) || e.target.classList.contains('xsl-close')) {
                 closeList();
+            } else if (e.target === back) {
+                setColumn('cats');
             } else if (catsView.contains(e.target)) {
                 var g = list.cats.at(e.clientY);
                 if (g >= 0) {
@@ -1337,6 +1597,7 @@
         }
 
         listOpen = true;
+        pushBack();
         hideEdge();
         touchList();
         list.clock.textContent = clock(Date.now());
@@ -1383,6 +1644,9 @@
         list.cats.set([], 0);
         list.chans.set([], 0, 'Yükleniyor…');
         setColumn('cats');
+        if (oneColumn()) {
+            markColumn('chans');
+        }
         return ++listRequest;
     }
 
@@ -1394,6 +1658,10 @@
 
         list.cats.set(groups, current, emptyText);
         showGroup(groups[current]);
+        if (oneColumn() && groups.length) {
+            // Tek sutunda once izlenenin bulundugu liste; kategorilere ‹ ile donulur.
+            setColumn(groups[current].up ? 'cats' : 'chans');
+        }
         return true;
     }
 
@@ -1505,6 +1773,42 @@
         });
     }
 
+    /*
+     * Telefonda Geri (Android tusu, iOS kenar kaydirmasi) liste acikken sayfadan cikip yayini
+     * kapatmasin: acarken gecmise ayni adresle bir adim eklenir, Geri onu geri alir.
+     */
+    var backOurs = 0;
+
+    function pushBack() {
+        if (!touchLayout() || (history.state && history.state.xslList)) {
+            return;
+        }
+        try {
+            var state = { xslList: true };
+            Object.keys(history.state || {}).forEach(function (k) { state[k] = history.state[k]; });
+            history.pushState(state, '');
+        } catch (e) {
+            // Gecmis kullanilamazsa Geri eskisi gibi davranir.
+        }
+    }
+
+    function popBack() {
+        if (history.state && history.state.xslList) {
+            backOurs++;
+            history.back();
+        }
+    }
+
+    function onPopState(e) {
+        if (backOurs > 0) {
+            backOurs--;
+            e.stopImmediatePropagation();
+        } else if (listOpen && touchLayout() && onVideoPage()) {
+            e.stopImmediatePropagation();
+            closeList();
+        }
+    }
+
     function closeList() {
         clearTimeout(listIdleTimer);
         clearTimeout(listFillTimer);
@@ -1512,6 +1816,7 @@
         if (listOpen) {
             listOpen = false;
             listRequest++;
+            popBack();
             list.root.classList.remove('xsl-open');
         }
     }
@@ -1647,16 +1952,18 @@
         }
     }
 
-    /** Isaretci oynayinca sol kenarda listeyi acan dugme belirir. */
+    /** Isaretci oynayinca (telefonda ekrana dokununca) sol kenarda listeyi acan dugme belirir. */
     function onPointer(e) {
         if (listOpen || !playingKind() || !listEnabled() || !onVideoPage() || dialogOpen()) {
             return;
         }
 
-        if (e.clientX === listPointer.x && e.clientY === listPointer.y) {
-            return;
+        if (e.type === 'mousemove') {
+            if (e.clientX === listPointer.x && e.clientY === listPointer.y) {
+                return;
+            }
+            listPointer = { x: e.clientX, y: e.clientY };
         }
-        listPointer = { x: e.clientX, y: e.clientY };
 
         addListCss();
         if (!listEdge) {
@@ -1919,7 +2226,9 @@
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('mousemove', onPointer, true);
+    window.addEventListener('touchstart', onPointer, { capture: true, passive: true });
     window.addEventListener('resize', onResize);
+    window.addEventListener('popstate', onPopState, true);
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'].forEach(function (t) {
         window.addEventListener(t, onQuietClick, true);
     });
