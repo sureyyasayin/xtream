@@ -40,7 +40,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - İstek: TV'de beğenilen listenin bilgisayardaki tarayıcıda da açılması.
 - Yapılan: `deskLayout()` (Jellyfin'in masaüstü görünümü; telefon ve 700 pikselden dar pencere değil). Açma: fare oynayınca sol kenar düğmesi, S tuşu, canlı TV'de Sol ok. Jellyfin'in oklarla ses/sarma kısayolları korunur. Daha küçük ölçüler, kaydırma çubuğu, piksel piksel tekerlek, Home/End, pencere boyutuna uyum. Çift tıklamada ikinci tıklama yayını duraklatmasın diye yutulur.
 - Ayar adı "TV'de izlerken liste" → **İzlerken liste** (`LiveChannelList` aynı, varsayılan açık).
-- Test (yayından önce): gerçek verili deneme sayfası (canlı, film, dizi; tıklama, çift tıklama, çubuk, tekerlek, tuşlar) ve gerçek Jellyfin'de, yeni betik yalnızca deneme sekmesine yüklenerek: düğmeyle açma, kategori, tekerlek (ses değişmedi), Esc, S, çift tıklamayla film değiştirme.
+- Test (yayından önce): gerçek verili deneme sayfası (canlı, film, dizi; tıklama, çift tıklama, çubuk, tekerlek, tuşlar) ve gerçek Jellyfin'de, yeni betik yalnızca deneme sekmesine yüklenerek: düğmeyle açma, kategori, tekerlek (ses değişmedi), Esc, S, çift tıklamayla film değiştirme. Kurulumdan sonra canlı TV'de listeden TRT1 HD → STAR TV HD geçişi denendi; kullanıcı bilgisayarda dizilerde de çalıştığını doğruladı (12.12.2026).
 
 ## 1.5.21.0 — TV'de izlerken liste (canlı TV, film, dizi)
 
