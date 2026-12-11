@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.12.0",
+        "changelog": "Xtream Canli TV kutusunda kanal degistirince onceki kanalin yayini kapatilir; tek baglantili hesapta yeni kanal artik acilir",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.12.0.zip",
+        "checksum": "33f1083f06790602296c9e8516d144c4",
+        "timestamp": "2026-12-11T16:42:39Z"
+      },
+      {
         "version": "1.5.11.0",
         "changelog": "Filmler de yanlış filme bağlanmaz: TMDb kimliği ad ve yılla denetlenir, emin olunmazsa kimlik yazılmaz (varsayılan açık); Rio2011 gibi yılı bitişik adlar ayrılır.",
         "targetAbi": "12.4.0.0",
