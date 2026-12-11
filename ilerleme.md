@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.15.0 | 11.12.2026 | Yedek kanala geçiş şifre gizleme kapalıyken ve sunucu adresi ayarlanmamışken de çalışır |
 | 1.5.14.0 | 11.12.2026 | Kanal sağlayıcıda açılmazsa aynı kanalın yedeği/başka kalitesi açılır, ekranda mesaj |
 | 1.5.13.0 | 11.12.2026 | Canlı TV ve 4K kanallar cihazda doğrudan sağlayıcıdan; sunucu yayına dokunmaz, hızlı açılış |
 | 1.5.12.0 | 11.12.2026 | Xtream Canlı TV kutusunda kanal değişince eski yayın kapanır |
@@ -26,6 +27,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.15.0 — Yedek kanal her ayarda çalışır
+
+- Sorun (11.12.2026 22:45–22:50, 1.5.14.0 kurulduktan sonra): VIASAT HISTORY UHD açılınca yedeğe geçilmedi, "Oynatma hatası" çıktı. Günlükte eklentinin yoklama satırı yok. Bu sunucuda "şifreyi gizle" (`HideCredentials`) kapalı; canlı kaynak adresi doğrudan sağlayıcıya gidiyordu, `/XtreamStrm/Play`'den (yedek kontrolü) hiç geçmiyordu. Yeni kurulumda da sunucu adresi (`ServerUrl` / `JELLYFIN_PublishedServerUrl`) yoksa aynısı olurdu.
+- Çözüm: `LiveFallback` açıkken `LiveDirectPlayMiddleware` canlı kaynağa her zaman eklentinin imzalı adresini yazar. Şifre gizleme kapalıysa ya da sunucu adresi bilinmiyorsa adres, cihazın `PlaybackInfo` isteğini gönderdiği sunucu adresiyle üretilir. İmza anahtarı (`StreamSecret`) yoksa hemen oluşturulup kaydedilir (`Plugin.EnsureStreamSecret`; ilk senkronizasyon beklenmez). Elle ayar gerekmez.
+- Ayrıca bulunan (eklentinin hatası değil): aynı denemede tarayıcıda (Firefox/Chrome) 4K kanallar da anında düştü. Sağlayıcı ve hesap sağlam (HLS 200, CORS `*`). VIASAT HISTORY 4K'nın sesi **MP2** (ffprobe: h264 3840x2160 + mp2); tarayıcılar MP2 sesi çalamıyor. LG TV'de aynı kanallar açıldı (VIASAT HISTORY 4K, TARİH TV 4K, DA VINCI 4K; `.ts`).
+- Test: sunucuda derleme (hatasız). Önce/sonra: Chrome olarak `PlaybackInfo` → önce `Path` sağlayıcı adresiydi, sonra `/XtreamStrm/Play/...`.
 
 ## 1.5.14.0 — Kanal açılmazsa yedeğe geçiş ve mesaj
 
@@ -202,5 +210,6 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.14.0'ın yedek kanal mesajı TV'de görülmeli (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
+- LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.15.0'ın yedek kanal mesajı TV'de görülmeli (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
+- Tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K; tarayıcı MP2 çözemiyor). Seçenek: yalnızca tarayıcı için sunucuda sesi AAC'ye çevirmek (görüntü kopyalanır, işlemci yükü çok az ama yayın sunucudan geçer). Kullanıcıya soruldu.
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
