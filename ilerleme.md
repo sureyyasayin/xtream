@@ -42,7 +42,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 - Yeni ayar: **TV'de izlerken liste** (`LiveChannelList`, varsayılan açık; üçü için tek ayar).
 - Test (yayından önce, bu kez kurmadan): sunucunun gerçek kanal/kategori/program verisiyle yerel deneme sayfası (Chrome, TV görünümü; 856 kanal, 29 kategori). Tuşlar, basılı tutma, başa/sona sarma, sayfa atlama, Geri (461), Sarı, işaretçi, tekerlek, boş alana tıklama, alt çubuk açıkken Sol okun Jellyfin'e kalması, film izlerken açılmaması, sayfadan çıkınca kapanması denendi; liste açıkken Jellyfin'e tuş ya da tıklama geçmedi.
 
-- Test, film/dizi: canlı sunucuya dokunmadan, sunucuda internete kapalı geçici Jellyfin kopyasında (veritabanı kopyası, medya salt okunur, deneme videosu) gerçek Jellyfin web arayüzü TV görünümüyle: 2.084 filmlik kategori 0,7 sn, film değiştirme, kaldığı yerden devam, bölüm seçme, sonraki bölüme kendiliğinden geçiş, Geri/Sol/Mavi/sayfa tuşları, işaretçi. Kopya sonra silindi. TV'de henüz denenmedi.
+- Test, film/dizi: canlı sunucuya dokunmadan, sunucuda internete kapalı geçici Jellyfin kopyasında (veritabanı kopyası, medya salt okunur, deneme videosu) gerçek Jellyfin web arayüzü TV görünümüyle: 2.084 filmlik kategori 0,7 sn, film değiştirme, kaldığı yerden devam, bölüm seçme, sonraki bölüme kendiliğinden geçiş, Geri/Sol/Mavi/sayfa tuşları, işaretçi. Kopya sonra silindi. Kurulumdan sonra kullanıcı LG TV'de canlı TV, film ve dizi listesini denedi, hepsi çalıştı (12.12.2026).
 
 ## 1.5.20.0 — https sayfa için yedek işaret
 
@@ -258,8 +258,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- İzlerken liste (1.5.21.0) LG TV'de denenecek (Yukarı ok, Sarı, işaretçi düğmesi; film ve dizi).
-- Liste beğenilirse bilgisayar tarayıcısında da açılacak (`tvLayout()` koşulu).
+- İzlerken liste (1.5.21.0) TV'de çalışıyor; kullanıcı isterse bilgisayar tarayıcısında da açılacak (`tvLayout()` koşulu).
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - http adresle açılan tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K). https adresle (1.5.18.0) Jellyfin sesi çevirdiği için açılır. http sayfa için de istenirse aynı yol kullanılabilir (kullanıcıya soruldu).
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
