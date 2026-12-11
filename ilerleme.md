@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.19.0 | 11.12.2026 | https sayfa tespiti çerezle (1.5.18.0'da Keenetic adresinde çalışmadı) |
 | 1.5.18.0 | 11.12.2026 | https adresle açılan tarayıcıda canlı TV Jellyfin üzerinden (oynatma hatası düzeltildi) |
 | 1.5.17.0 | 11.12.2026 | Canlı kanal yine doğrudan sağlayıcıdan (TV'de 15–25 sn kapanma düzeltildi); yedek seçimi kanal açılırken |
 | 1.5.16.0 | 11.12.2026 | TV'de canlı kanalların 15–25 sn sonra kapanması düzeltildi |
@@ -30,6 +31,12 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.19.0 — https sayfa tespiti çerezle
+
+- Sorun: 1.5.18.0'da `https://…keenetic.pro` ile açılan tarayıcıda canlı TV yine hata verdi (TRT 2 UHD, VIASAT HISTORY UHD, A HABER HD; günlükte "sayfa https" satırı yok, kaynak yine doğrudan sağlayıcıya yazıldı). Keenetic vekili `X-Forwarded-Proto` göndermiyor; Jellyfin web `Referer` göndermiyor, `Origin` de işe yaramadı. Aynı adres http ile sorunsuz (kullanıcı doğruladı); film/dizi https'te açılıyor (sunucudan geliyor).
+- Çözüm: `LiveTvRemote.js` sayfa https ise `Secure` çerez yazar (`xtreamHttps=1`; yalnızca https istekte gönderilir, aynı adresin http'sinde gönderilmez). `LiveDirectPlayMiddleware` bu çerezi de https sayılır.
+- Test: sunucuda derleme (hatasız).
 
 ## 1.5.18.0 — https adresle açılan tarayıcıda canlı TV
 

@@ -22,6 +22,17 @@
 
     var cfg = window.__xtreamLiveRemoteCfg || { remote: true, arrows: true, libraryCard: true };
 
+    // Sayfa https ise (or. modemin https alan adi) tarayici saglayicinin http canli yayinini engeller.
+    // Sunucu bunu her zaman goremez (ters vekil X-Forwarded-Proto gondermeyebilir); "Secure" cerez
+    // yalnizca https istekte gider ve canli yayin o zaman Jellyfin uzerinden verilir.
+    try {
+        if (location.protocol === 'https:') {
+            document.cookie = 'xtreamHttps=1; path=/; max-age=31536000; Secure; SameSite=Lax';
+        }
+    } catch (e) {
+        // Cerez yazilamazsa eski davranis surer.
+    }
+
     // LG webOS uygulamasi kendini "uzak video oynatamaz" diye tanitir (NativeShell.AppHost.supports
     // 'remotevideo' icin false doner). Jellyfin bu yuzden Xtream (.strm / kanal) adresini oynaticiya
     // vermez, yayini /Videos/{id}/stream ile sunucu uzerinden aktarir; Jellyfin kapaninca yayin kesilir.

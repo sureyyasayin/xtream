@@ -196,6 +196,7 @@ public partial class LiveDirectPlayMiddleware
         static bool Https(string? v) => v != null && v.TrimStart().StartsWith("https", StringComparison.OrdinalIgnoreCase);
 
         return request.IsHttps
+            || request.Cookies.ContainsKey("xtreamHttps")
             || Https(request.Headers["X-Forwarded-Proto"].ToString())
             || Https(request.Headers.Origin.ToString())
             || Https(request.Headers.Referer.ToString());
