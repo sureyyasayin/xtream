@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.22.0",
+        "changelog": "Izlerken acilan liste (kanallar, filmler, sezon ve bolumler) bilgisayardaki tarayicida da: fareyi oynatinca sol kenarda cikan dugme ya da S tusu. Ayar adi: Izlerken liste (varsayilan acik). TV'deki kullanim degismedi.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.22.0.zip",
+        "checksum": "a7988769af1d0821c980a47ef5fc9cc2",
+        "timestamp": "2026-12-11T22:33:54Z"
+      },
+      {
         "version": "1.5.21.0",
         "changelog": "TV'de izlerken solda liste (varsayilan acik, ayar: TV'de izlerken liste): canli TV'de Sol ok ile kategoriler ve kanallar; film ve dizide Yukari ok ile Xtream kategorileri, filmler, sezonlar ve bolumler. Sari tus hepsinde acar; yarim kalan film kaldigi yerden surer.",
         "targetAbi": "12.4.0.0",
