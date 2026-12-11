@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.18.0 | 11.12.2026 | https adresle açılan tarayıcıda canlı TV Jellyfin üzerinden (oynatma hatası düzeltildi) |
 | 1.5.17.0 | 11.12.2026 | Canlı kanal yine doğrudan sağlayıcıdan (TV'de 15–25 sn kapanma düzeltildi); yedek seçimi kanal açılırken |
 | 1.5.16.0 | 11.12.2026 | TV'de canlı kanalların 15–25 sn sonra kapanması düzeltildi |
 | 1.5.15.0 | 11.12.2026 | Yedek kanala geçiş şifre gizleme kapalıyken ve sunucu adresi ayarlanmamışken de çalışır |
@@ -29,6 +30,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.18.0 — https adresle açılan tarayıcıda canlı TV
+
+- Sorun: bilgisayarda canlı TV'de her kanal "Oynatma Hatası" verdi (A HABER HD, TRT1 UHD, SON EKLENEN ICERIKLER; 0 ms). Aynı anda bu bilgisayardaki Chrome'da `http://192.168.10.76:8096` ile A HABER HD oynadı. Hata veren oturumlar 192.168.10.1'den geliyordu: kullanıcı Jellyfin'i `https://…keenetic.pro` (Keenetic modem ters vekili) ile açıyor.
+- Neden: https sayfada tarayıcı sağlayıcının http HLS adresini engelliyor (karışık içerik). Sağlayıcının ilk adresi https'e cevap veriyor ama 302 ile `http://…:8080` yayın sunucusuna yönlendiriyor; yayın sunucusu https vermiyor (SSL hatası). Yani https sayfada doğrudan oynatma mümkün değil. 22:45'teki "MP2" hataları da aynı oturumdandı (MP2 ayrıca http sayfada sorun).
+- Çözüm: `LiveDirectPlayMiddleware`, istek https sayfadan geliyorsa (`IsHttps`, `X-Forwarded-Proto`, `Origin`/`Referer`) ve cihaz TV değilse `PlaybackInfo`'ya dokunmaz; Jellyfin yayını kendisi açar ve aktarır (donanım hızlandırma QSV açık; ses gerekirse AAC). Ayar gerekmez. TV ve http sayfa eskisi gibi doğrudan sağlayıcıdan.
+- Test: sunucuda derleme (hatasız).
 
 ## 1.5.17.0 — Canlı kanal yine doğrudan sağlayıcıdan; yedek seçimi kanal açılırken
 
@@ -226,5 +234,5 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ## Sıradaki / açık işler
 
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
-- Tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K; tarayıcı MP2 çözemiyor). Seçenek: yalnızca tarayıcı için sunucuda sesi AAC'ye çevirmek (görüntü kopyalanır, işlemci yükü çok az ama yayın sunucudan geçer). Kullanıcıya soruldu.
+- http adresle açılan tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K). https adresle (1.5.18.0) Jellyfin sesi çevirdiği için açılır. http sayfa için de istenirse aynı yol kullanılabilir (kullanıcıya soruldu).
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
