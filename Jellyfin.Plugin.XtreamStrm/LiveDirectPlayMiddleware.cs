@@ -103,6 +103,17 @@ public partial class LiveDirectPlayMiddleware
 
         var isTv = TvUserAgent().IsMatch(request.Headers.UserAgent.ToString());
 
+        // Jellyfin https ile (ör. modemin https alan adi) acilmissa tarayici saglayicinin http yayinini
+        // engeller (karisik icerik; saglayicinin yayin sunucusu https vermiyor). Bu durumda yanit
+        // degistirilmez: Jellyfin yayini kendisi aktarir (goruntu kopyalanir, ses gerekirse AAC'ye
+        // cevrilir; MP2 sesli kanallar da boylece tarayicida acilir). TV uygulamasi etkilenmez.
+        if (!isTv && SecurePage(request))
+        {
+            _logger.LogInformation("Xtream STRM: sayfa https; canli yayin tarayiciya Jellyfin uzerinden veriliyor (tarayici http yayini engelliyor).");
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
         // LG webOS uygulamasi uzak adresi ancak betik "remotevideo" destegini actiysa oynatir.
         var body = await ReadBodyAsync(request).ConfigureAwait(false);
         if ((isTv && !cfg.TvDirectPlay) || DirectPlayTurnedOff(request, body))
@@ -177,6 +188,17 @@ public partial class LiveDirectPlayMiddleware
         var body = await reader.ReadToEndAsync(request.HttpContext.RequestAborted).ConfigureAwait(false);
         request.Body.Position = 0;
         return body;
+    }
+
+    /// <summary>Istek https bir sayfadan mi geliyor (dogrudan, ters vekil arkasinda ya da Origin/Referer'a gore).</summary>
+    private static bool SecurePage(HttpRequest request)
+    {
+        static bool Https(string? v) => v != null && v.TrimStart().StartsWith("https", StringComparison.OrdinalIgnoreCase);
+
+        return request.IsHttps
+            || Https(request.Headers["X-Forwarded-Proto"].ToString())
+            || Https(request.Headers.Origin.ToString())
+            || Https(request.Headers.Referer.ToString());
     }
 
     /// <summary>Istemci dogrudan oynatmayi kendisi kapattiysa (ornegin kalite secimi) dokunulmaz.</summary>
