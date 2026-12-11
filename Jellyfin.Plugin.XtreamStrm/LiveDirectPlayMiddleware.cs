@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.XtreamStrm.Configuration;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
+using MediaBrowser.Controller.Session;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
@@ -38,6 +39,9 @@ namespace Jellyfin.Plugin.XtreamStrm;
 public partial class LiveDirectPlayMiddleware
 {
     private const int MaxRequestBody = 1 << 20;
+
+    /// <summary>Mesaj, oynatici acildiktan sonra gorunsun (once gelirse oynatici ekrani ortuyor).</summary>
+    private static readonly TimeSpan MessageDelay = TimeSpan.FromSeconds(3);
 
     private static readonly JsonSerializerOptions WriteOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -75,7 +79,7 @@ public partial class LiveDirectPlayMiddleware
     [GeneratedRegex(@"/Items/([0-9a-fA-F-]{32,36})/PlaybackInfo$", RegexOptions.IgnoreCase)]
     private static partial Regex PlaybackInfoItem();
 
-    public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager, IAuthorizationContext authorizationContext)
+    public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager, IAuthorizationContext authorizationContext, ISessionManager sessionManager)
     {
         var request = context.Request;
         var cfg = Plugin.Instance?.Configuration;
@@ -145,8 +149,7 @@ public partial class LiveDirectPlayMiddleware
         {
             try
             {
-                var serverBase = $"{request.Scheme}://{request.Host}{request.PathBase}";
-                var rewritten = Rewrite(bytes, cfg, isTv, deviceId, serverBase);
+                var rewritten = await RewriteAsync(bytes, cfg, isTv, deviceId, context, sessionManager).ConfigureAwait(false);
                 if (rewritten != null)
                 {
                     bytes = rewritten;
@@ -196,7 +199,7 @@ public partial class LiveDirectPlayMiddleware
         }
     }
 
-    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId, string serverBase)
+    private async Task<byte[]?> RewriteAsync(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId, HttpContext context, ISessionManager sessionManager)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
         {
@@ -220,7 +223,6 @@ public partial class LiveDirectPlayMiddleware
             return null;
         }
 
-        var links = new StreamLinks(client, cfg);
         var providerHost = Uri.TryCreate(cfg.BaseUrl.Trim(), UriKind.Absolute, out var baseUri) ? baseUri.Host : null;
         var tvExt = string.Equals(cfg.LiveFormat, "m3u8", StringComparison.OrdinalIgnoreCase) ? "m3u8" : "ts";
         var ext = isTv ? tvExt : "m3u8";
@@ -236,13 +238,30 @@ public partial class LiveDirectPlayMiddleware
                 continue;
             }
 
-            // Yedek kanal acik ise adres her zaman eklentiden gecer (saglayici reddederse yedege gecilsin).
-            // Sifre gizleme kapaliysa ya da sunucu adresi ayarlanmamissa adres, cihazin bu istegi
-            // gonderdigi sunucu adresiyle uretilir (elle ayar gerekmez).
-            source["Path"] = links.Hidden || !cfg.LiveFallback
-                ? links.Live(id, ext)
-                : StreamLinks.SignedLive(serverBase, Plugin.Instance!.EnsureStreamSecret(), id, ext);
+            // Cihaz canli yayini her zaman dogrudan saglayicinin adresinden acar. Adres sunucudan
+            // (/XtreamStrm/Play) gecerse LG TV yayini 15-25 sn sonra kapatiyor (11.12.2026, 1.5.15-1.5.16).
+            // Kanal saglayicida acilmiyorsa yedek burada secilir ve cihaza yedegin adresi verilir.
             LiveFallback.NoteRequest(id, deviceId);
+            var playUrl = client.LiveUrl(id, ext);
+            if (cfg.LiveFallback)
+            {
+                var r = await LiveFallback.ResolveAsync(client, id, ext, context.Request.Headers.UserAgent.ToString(), _logger, context.RequestAborted).ConfigureAwait(false);
+                playUrl = r.Url;
+                var clientIp = context.Connection.RemoteIpAddress;
+                if (r.Failed)
+                {
+                    var text = r.ProviderBusy
+                        ? "Sağlayıcı kanal açmayı kısa süreliğine durdurdu (kanallar çok hızlı değiştirilmiş olabilir). 1 dakika bekleyip tekrar deneyin."
+                        : $"{r.OriginalName ?? "Bu kanal"} şu an sağlayıcıda açılmıyor{(r.OriginalName == null ? string.Empty : " ve açılan bir yedeği yok")}. Biraz sonra tekrar deneyin.";
+                    LiveFallback.Notify(sessionManager, id, clientIp, text, _logger, MessageDelay);
+                }
+                else if (r.FallbackName != null)
+                {
+                    LiveFallback.Notify(sessionManager, id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.", _logger, MessageDelay);
+                }
+            }
+
+            source["Path"] = playUrl;
             source["Container"] = ext == "m3u8" ? "hls" : "mpegts";
             source["Protocol"] = "Http";
             source["IsRemote"] = true;

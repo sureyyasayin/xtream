@@ -55,26 +55,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         base.UpdateConfiguration(configuration);
     }
 
-    private readonly object _secretLock = new();
-
-    /// <summary>
-    /// Imzali adreslerin gizli anahtari; yoksa simdi olusturulup kaydedilir. Canli kanal yedegi
-    /// (LiveFallback) sifre gizleme kapaliyken ve yeni kurulumda ilk senkronizasyondan once de calissin.
-    /// </summary>
-    public string EnsureStreamSecret()
-    {
-        lock (_secretLock)
-        {
-            if (string.IsNullOrEmpty(Configuration.StreamSecret))
-            {
-                Configuration.StreamSecret = StreamLinks.NewSecret();
-                SaveConfiguration();
-            }
-
-            return Configuration.StreamSecret;
-        }
-    }
-
     public IEnumerable<PluginPageInfo> GetPages()
     {
         yield return new PluginPageInfo

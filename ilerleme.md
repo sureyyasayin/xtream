@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.17.0 | 11.12.2026 | Canlı kanal yine doğrudan sağlayıcıdan (TV'de 15–25 sn kapanma düzeltildi); yedek seçimi kanal açılırken |
 | 1.5.16.0 | 11.12.2026 | TV'de canlı kanalların 15–25 sn sonra kapanması düzeltildi |
 | 1.5.15.0 | 11.12.2026 | Yedek kanala geçiş şifre gizleme kapalıyken ve sunucu adresi ayarlanmamışken de çalışır |
 | 1.5.14.0 | 11.12.2026 | Kanal sağlayıcıda açılmazsa aynı kanalın yedeği/başka kalitesi açılır, ekranda mesaj |
@@ -29,10 +30,17 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 1.5.17.0 — Canlı kanal yine doğrudan sağlayıcıdan; yedek seçimi kanal açılırken
+
+- Sorun: 1.5.16.0 da TV'de kanalları 15–28 sn sonra kapattı (NATGEO UHD 28 sn, SHOW TV HD 21 ve 25 sn, SON EKLENEN ICERIKLER 14 sn). Yani neden yayın sunucusu adresine yönlendirme değildi.
+- Tanı: 1.5.14.0'da (TV'ye sağlayıcı adresi doğrudan) DA VINCI 4K 79 sn kesintisiz oynadı; 1.5.15.0'dan beri (adres `/XtreamStrm/Play`'den geçiyor) her kanal 15–28 sn'de kapandı. Sağlayıcı kesmiyor: sunucudan ATV UHD 60 sn, hem yoklamasız hem önce yoklamayla kesintisiz geldi (45 MB / 34 MB). Sağlayıcı `active_cons` hep 0. Jellyfin sürümü ve imajı değişmedi. LG TV oynatıcısı, ev ağındaki sunucu adresinden yönlendirilen canlı `.ts`'yi kısa süre sonra kapatıyor.
+- Çözüm: yedek seçimi `PlaybackInfo` anında yapılır (`LiveDirectPlayMiddleware` → `LiveFallback.ResolveAsync`). Cihaza her zaman seçilen kanalın (ya da yedeğinin) doğrudan sağlayıcı adresi yazılır, "şifreyi gizle" açık olsa da (Jellyfin'in M3U tuner'ı da canlı kanalda bu adresi verir). Mesaj 3 sn gecikmeyle gider. Açılan kanal 20 sn yeniden yoklanmaz (istemci `PlaybackInfo`'yu art arda isteyebiliyor). 1.5.15.0'daki adres üretme (`SignedLive`, `EnsureStreamSecret`) ve `IsLocal` kaldırıldı.
+- Test: sunucuda derleme (hatasız, uyarısız).
+
 ## 1.5.16.0 — TV'de canlı kanal 15–25 sn sonra kapanıyordu
 
 - Sorun (11.12.2026 23:03–23:08, 1.5.15.0 kurulduktan sonra): LG TV'de her canlı kanal 15–25 sn oynayıp kapandı (TRT1 UHD 23 sn, ATV UHD 26 ve 20 sn, SON EKLENEN ICERIKLER 15 sn); TV uygulaması önceki ekrana (önceki kanal) döndü. 1.5.14.0'a kadar TV'ye sağlayıcının `/live/...` adresi gidiyordu ve kanallar 58–90 sn kesintisiz oynuyordu.
-- Neden: 1.5.15.0 ile TV'nin adresi `/XtreamStrm/Play`'den geçmeye başladı ve ev ağındaki cihaz, sunucunun yoklamada aldığı yayın sunucusu adresine (302 `Location`) yönlendirildi. Sağlayıcı bu adresteki yayını kısa süre sonra kesiyor (ilk adımı isteyen bağlantıyla eşleşmediği için olduğu düşünülüyor; 1.5.14.0 testinde yalnızca ilk baytlar denenmişti).
+- (1.5.17.0'da anlaşıldı: bu düzeltme yetmedi, asıl neden adresin sunucudan geçmesi.) Tahmin edilen neden: 1.5.15.0 ile TV'nin adresi `/XtreamStrm/Play`'den geçmeye başladı ve ev ağındaki cihaz, sunucunun yoklamada aldığı yayın sunucusu adresine (302 `Location`) yönlendirildi. Sağlayıcı bu adresteki yayını kısa süre sonra kesiyor (ilk adımı isteyen bağlantıyla eşleşmediği için olduğu düşünülüyor; 1.5.14.0 testinde yalnızca ilk baytlar denenmişti).
 - Çözüm: yoklamadan sonra cihaz her zaman sağlayıcının `/live/...` adresine yönlendirilir, ilk adımı kendisi ister (1.5.14.0 öncesi gibi). Yedek seçimi aynen çalışır. Kanal başına sağlayıcıya bir ek ilk adım isteği gider (yayın açmaz).
 
 ## 1.5.15.0 — Yedek kanal her ayarda çalışır
@@ -217,6 +225,6 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.15.0'ın yedek kanal mesajı TV'de görülmeli (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
+- LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'ın yedek kanal mesajı TV'de görülmeli; kanalların 1 dakikadan uzun kesintisiz oynadığı da doğrulanmalı (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - Tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K; tarayıcı MP2 çözemiyor). Seçenek: yalnızca tarayıcı için sunucuda sesi AAC'ye çevirmek (görüntü kopyalanır, işlemci yükü çok az ama yayın sunucudan geçer). Kullanıcıya soruldu.
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.

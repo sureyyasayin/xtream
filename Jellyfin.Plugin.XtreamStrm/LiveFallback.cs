@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Session;
@@ -15,9 +14,9 @@ namespace Jellyfin.Plugin.XtreamStrm;
 /// gecer (TARIH TV UHD -> TARIH TV HD) ve izleyen cihaza mesaj gosterir.
 ///
 /// Saglayicinin yalnizca ilk adimi yoklanir: /live/... adresi ya yayin sunucusuna yonlendirir (302,
-/// yayin acilmaz) ya da reddeder (403). Yonlendirme adresi cihaza dogrudan verilir; boylece saglayici
-/// kanal basina eskisi kadar istek gorur (cihaz ilk adimi bir daha yapmaz). Adres ev agindaki baska
-/// cihazda da calisiyor (11.12.2026 denendi); ev disindaki cihaza asil adres verilir.
+/// yayin acilmaz) ya da reddeder (403). Yoklama PlaybackInfo aninda yapilir (LiveDirectPlayMiddleware);
+/// cihaz secilen kanali yine dogrudan saglayicidan acar. Yoklamanin verdigi yayin sunucusu adresi
+/// cihaza verilmez ve yayin sunucudan gecirilmez: ikisinde de LG TV yayini 15-25 sn sonra kapatti.
 /// Yedek adaylari kullanicinin sectigi kanallardan (live.m3u) ad eslesmesiyle bulunur.
 /// </summary>
 public static partial class LiveFallback
@@ -38,7 +37,11 @@ public static partial class LiveFallback
         Timeout = TimeSpan.FromSeconds(6)
     };
 
+    /// <summary>Acildigi gorulen kanal bu sure yeniden yoklanmaz (istemci PlaybackInfo'yu art arda isteyebilir).</summary>
+    private static readonly TimeSpan OkFor = TimeSpan.FromSeconds(20);
+
     private static readonly ConcurrentDictionary<string, DateTime> RefusedUntil = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, DateTime> OkUntil = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, (string DeviceId, DateTime At)> Requests = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, DateTime> LastMessage = new(StringComparer.Ordinal);
     private static readonly ConcurrentQueue<(string Id, DateTime At)> RecentRefusals = new();
@@ -99,7 +102,9 @@ public static partial class LiveFallback
                 continue;
             }
 
-            var probe = await ProbeAsync(url, userAgent, ct).ConfigureAwait(false);
+            var probe = OkUntil.TryGetValue(id, out var okUntil) && okUntil > now
+                ? (Status: 302, Location: (string?)null)
+                : await ProbeAsync(url, userAgent, ct).ConfigureAwait(false);
             if (probe.Status == 0)
             {
                 // Saglayiciya ulasilamadi: eski davranis (adres oldugu gibi verilir).
@@ -109,6 +114,15 @@ public static partial class LiveFallback
             if (probe.Status < 400)
             {
                 RefusedUntil.TryRemove(id, out _);
+                OkUntil[id] = now + OkFor;
+                if (OkUntil.Count > 200)
+                {
+                    foreach (var key in OkUntil.Where(kv => kv.Value < now).Select(kv => kv.Key).ToList())
+                    {
+                        OkUntil.TryRemove(key, out _);
+                    }
+                }
+
                 if (id != streamId)
                 {
                     logger.LogWarning(
@@ -256,33 +270,6 @@ public static partial class LiveFallback
         {
             return (0, null);
         }
-    }
-
-    /// <summary>Istemci ev aginda mi (saglayicinin yonlendirme adresi ev IP'sine verildigi icin).</summary>
-    public static bool IsLocal(IPAddress? ip)
-    {
-        if (ip == null)
-        {
-            return false;
-        }
-
-        if (ip.IsIPv4MappedToIPv6)
-        {
-            ip = ip.MapToIPv4();
-        }
-
-        if (IPAddress.IsLoopback(ip))
-        {
-            return true;
-        }
-
-        if (ip.AddressFamily == AddressFamily.InterNetwork)
-        {
-            var b = ip.GetAddressBytes();
-            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
-        }
-
-        return ip.IsIPv6LinkLocal || ip.IsIPv6UniqueLocal;
     }
 
     /// <summary>Kanali isteyen cihaza (yoksa ayni adresten bagli cihazlara) kisa mesaj gosterir.</summary>
