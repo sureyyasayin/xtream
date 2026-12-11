@@ -9,6 +9,8 @@
  *   Kirmizi / Mavi       onceki / sonraki Xtream kategorisinin ilk kanali
  *   Sol ok / Sari        kanal listesi (TV): solda kategoriler, yaninda kanallar
  *
+ * Bilgisayarda ayni liste S tusuyla ya da fareyle sol kenardaki dugmeyle acilir.
+ *
  * Film ya da dizi izlerken (TV):
  *   Yukari / Sari        film listesi (kategoriler, filmler) ya da bolum listesi (sezonlar,
  *                        bolumler; oradan dizi kategorileri). Sol / Sag ileri-geri sarmaya kalir.
@@ -607,11 +609,12 @@
      *
      * Acma   : canli yayinda Sol ok, film ve dizide Yukari ok (alt cubuk gizliyken); hepsinde Sari
      *          tus ya da isaretciyle sol kenardaki dugme. Sol ok filmde geri sardigi icin ona kalir.
+     *          Bilgisayarda S tusu (oklar orada ses ve sarma), canli yayinda Sol ok da acar.
      * Gezinme: oklar; CH+ / CH- sayfa sayfa; Kirmizi / Mavi onceki / sonraki grup
      * Kapama : Geri, Sari tus, bos alana tiklama; dokunulmazsa LIST_IDLE sonra kendisi
      *
-     * Simdilik yalnizca TV'de (LG webOS ya da Jellyfin'in TV gorunumu). Butun bilgiler Jellyfin'den
-     * gelir, saglayiciya istek gitmez. Yalnizca gorunen satirlar cizilir.
+     * TV'de (LG webOS ya da Jellyfin'in TV gorunumu) ve bilgisayar tarayicisinda; telefonda yok.
+     * Butun bilgiler Jellyfin'den gelir, saglayiciya istek gitmez. Yalnizca gorunen satirlar cizilir.
      * ---------------------------------------------------------------------------------------- */
     var LIST_IDLE = 30000;
     var GUIDE_CACHE_MS = 3 * 60 * 1000;
@@ -630,6 +633,9 @@
     var listEdgeTimer = null;
     var listPointer = { x: -1, y: -1 };
     var swallowKeyUp = {};
+    var listDragging = false;
+    // Cift tiklamanin ikinci tiklamasi alttaki yayina ya da yeni acilan listeye gitmesin.
+    var listQuietUntil = 0;
 
     // Kanal kimligi -> { name, start, end }; guideAt: grubun en son soruldugu an.
     var guide = {};
@@ -689,7 +695,19 @@
         '.xsl-edge{position:fixed;left:0;top:50%;z-index:2147483645;transform:translate(-100%,-50%);',
         'padding:2.4vh 2.2vh;border-radius:0 1.2vh 1.2vh 0;background:rgba(10,12,16,.9);color:#fff;',
         'font-size:2.5vh;font-weight:600;cursor:pointer;transition:transform .2s ease-out}',
-        '.xsl-edge.xsl-edge-on{transform:translate(0,-50%)}'
+        '.xsl-edge.xsl-edge-on{transform:translate(0,-50%)}',
+        '.xsl-scroll{display:none}'
+    ].join('');
+
+    // Bilgisayar: fareye ozel ekler. Olculer vh yerine --xsl-u biriminden (bkz. deskUnit).
+    var DESK_CSS = [
+        '.xsl,.xsl .xsl-panel *{cursor:default!important}',
+        '.xsl .xsl-row,.xsl .xsl-row *,.xsl-edge{cursor:pointer!important}',
+        '.xsl-cats .xsl-row:not(.xsl-sel):hover{background:rgba(255,255,255,.07)}',
+        '.xsl-view .xsl-row{right:2.4vh}',
+        '.xsl-scroll{display:block;position:absolute;top:0;right:0;bottom:0;width:2vh;opacity:.45}',
+        '.xsl-scroll:hover,.xsl-scroll.xsl-drag{opacity:.9}',
+        '.xsl-scroll div{position:absolute;right:.5vh;width:.9vh;border-radius:.5vh;background:rgba(255,255,255,.6)}'
     ].join('');
 
     function tvLayout() {
@@ -697,8 +715,19 @@
             || document.documentElement.classList.contains('layout-tv');
     }
 
+    /** Bilgisayar tarayicisi (telefon ve cok dar pencere degil). */
+    function deskLayout() {
+        return !tvLayout() && document.documentElement.classList.contains('layout-desktop')
+            && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && window.innerWidth >= 700;
+    }
+
     function listEnabled() {
-        return cfg.list !== false && tvLayout();
+        return cfg.list !== false && (tvLayout() || deskLayout());
+    }
+
+    /** Listenin olcu birimi: TV'de ekran yuksekliginin %1'i, yakindan bakilan bilgisayarda daha kucuk. */
+    function listUnit() {
+        return tvLayout() ? window.innerHeight / 100 : Math.max(6.4, Math.min(8.4, window.innerHeight * .0068));
     }
 
     function el(cls, parent, text) {
@@ -714,11 +743,24 @@
     }
 
     function addListCss() {
-        if (!document.getElementById('xslStyle')) {
-            var st = document.createElement('style');
+        var desk = !tvLayout();
+        var st = document.getElementById('xslStyle');
+        if (!st) {
+            st = document.createElement('style');
             st.id = 'xslStyle';
-            st.textContent = LIST_CSS;
             document.head.appendChild(st);
+        }
+
+        // Jellyfin'in gorunumu ayarlardan degisebilir; bicim her acilista ona uyar.
+        var kind = desk ? 'desk' : 'tv';
+        if (st.getAttribute('data-kind') !== kind) {
+            st.setAttribute('data-kind', kind);
+            st.textContent = desk
+                ? (LIST_CSS + DESK_CSS).replace(/(-?[\d.]+)vh/g, 'calc($1 * var(--xsl-u))')
+                : LIST_CSS;
+        }
+        if (desk) {
+            document.documentElement.style.setProperty('--xsl-u', listUnit() + 'px');
         }
     }
 
@@ -739,10 +781,12 @@
         var track = el('xsl-track', view);
         var rows = {};
         var empty = el('xsl-empty', view);
+        var bar = el('xsl-scroll', view);
+        var thumb = el('', bar);
         var c = { items: [], focus: 0, top: 0, rowVh: 10, fill: null };
 
         function rowHeight() {
-            return Math.max(24, Math.round(window.innerHeight * c.rowVh / 100));
+            return Math.max(24, Math.round(listUnit() * c.rowVh));
         }
 
         function maxTop() {
@@ -771,7 +815,45 @@
             }
             track.classList.toggle('xsl-jump', !!jump);
             track.style.transform = 'translateY(' + (-c.top) + 'px)';
+
+            var size = thumbSize();
+            thumb.style.height = size + 'px';
+            thumb.style.top = (maxTop() ? c.top / maxTop() * (view.clientHeight - size) : 0) + 'px';
+            bar.style.visibility = maxTop() ? '' : 'hidden';
         }
+
+        function thumbSize() {
+            var all = c.items.length * rowHeight();
+            return all ? Math.max(36, Math.min(view.clientHeight, view.clientHeight * view.clientHeight / all)) : 0;
+        }
+
+        // Kaydirma cubugu (yalnizca bilgisayarda gorunur): tutup surukleme ya da cubuga basma.
+        bar.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var offset = thumb.contains(e.target) ? e.clientY - thumb.getBoundingClientRect().top : thumbSize() / 2;
+            var drag = function (ev) {
+                consume(ev);
+                touchList();
+                var room = view.clientHeight - thumbSize();
+                c.top = room > 0 ? (ev.clientY - view.getBoundingClientRect().top - offset) / room * maxTop() : 0;
+                paint(true);
+            };
+            var end = function (ev) {
+                consume(ev);
+                listDragging = false;
+                // Birakinca gelen tiklama satir secmesin.
+                listQuietUntil = Date.now() + 150;
+                bar.classList.remove('xsl-drag');
+                window.removeEventListener('mousemove', drag, true);
+                window.removeEventListener('mouseup', end, true);
+            };
+            listDragging = true;
+            bar.classList.add('xsl-drag');
+            window.addEventListener('mousemove', drag, true);
+            window.addEventListener('mouseup', end, true);
+            drag(e);
+        });
 
         c.set = function (items, focus, emptyText) {
             track.textContent = '';
@@ -796,6 +878,19 @@
         c.scroll = function (count) {
             c.top += count * rowHeight();
             paint(false);
+        };
+
+        /** Fare tekerlegi / dokunmatik yuzey: piksel piksel kayar. */
+        c.scrollPx = function (px) {
+            c.top += px;
+            paint(Math.abs(px) < 40);
+        };
+
+        /** Pencere boyutu degisince satirlar yeni olcuyle cizilir. */
+        c.redraw = function () {
+            track.textContent = '';
+            rows = {};
+            paint(true);
         };
 
         c.refill = function () {
@@ -1078,6 +1173,11 @@
         listColumn = name;
         list.catsEl.classList.toggle('xsl-active', name === 'cats');
         list.chansEl.classList.toggle('xsl-active', name === 'chans');
+        if (!tvLayout()) {
+            list.foot.textContent = 'Tıklayınca açılır  ·  Oklar ve Enter da çalışır  ·  Esc: '
+                + (list.mode === 'episodes' && list.fromSeries ? 'diziler' : 'kapat');
+            return;
+        }
         list.foot.textContent = (name === 'cats' ? mode.show : mode.ok + '  ·  ' + mode.left)
             + '  ·  Geri: ' + (list.mode === 'episodes' && list.fromSeries ? 'diziler' : 'kapat');
     }
@@ -1141,7 +1241,6 @@
     }
 
     function buildList() {
-        addListCss();
         var root = el('xsl');
         root.setAttribute('role', 'dialog');
         root.setAttribute('aria-label', 'Yayın listesi');
@@ -1172,8 +1271,10 @@
             root.addEventListener(t, function (e) { e.stopPropagation(); });
         });
 
+        root.addEventListener('mousemove', touchList);
         root.addEventListener('click', function (e) {
             touchList();
+            var before = listRequest;
             if (!panel.contains(e.target)) {
                 closeList();
             } else if (catsView.contains(e.target)) {
@@ -1188,11 +1289,14 @@
                     pickItem(i);
                 }
             }
+            if (listRequest !== before) {
+                listQuietUntil = Date.now() + 400;
+            }
         });
 
         // Kategori isaretci uzerinden gecince degismez (kanallara giderken baska kategoriye kaymasin).
         chansView.addEventListener('mousemove', function (e) {
-            if (e.clientX === listPointer.x && e.clientY === listPointer.y) {
+            if (listDragging || (e.clientX === listPointer.x && e.clientY === listPointer.y)) {
                 return;
             }
             listPointer = { x: e.clientX, y: e.clientY };
@@ -1209,7 +1313,12 @@
             e.preventDefault();
             e.stopPropagation();
             touchList();
-            (catsEl.contains(e.target) ? list.cats : list.chans).scroll(e.deltaY > 0 ? 2 : -2);
+            var col = catsEl.contains(e.target) ? list.cats : list.chans;
+            if (tvLayout() || e.deltaMode) {
+                col.scroll(e.deltaY > 0 ? 2 : -2);
+            } else {
+                col.scrollPx(e.deltaY);
+            }
         }, { passive: false });
     }
 
@@ -1222,6 +1331,7 @@
         if (!list) {
             buildList();
         }
+        addListCss();
         if (!document.body.contains(list.root)) {
             document.body.appendChild(list.root);
         }
@@ -1412,6 +1522,10 @@
             case 37: return 'left';
             case 39: return 'right';
             case 405: return 'yellow';
+            // S: bilgisayarda listeyi acar / kapatir (Jellyfin'in kullanmadigi tus)
+            case 83: return tvLayout() || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') ? null : 'yellow';
+            case 35: return 'end';
+            case 36: return 'home';
             // Geri: LG webOS 461, Tizen 10009, klavye Esc / Geri silme
             case 461:
             case 10009:
@@ -1453,6 +1567,8 @@
             go(to);
         } else if (k === 'chup' || k === 'chdown') {
             go(Math.max(0, Math.min(n - 1, col.focus + (k === 'chdown' ? 1 : -1) * col.page())));
+        } else if (k === 'home' || k === 'end') {
+            go(k === 'home' ? 0 : n - 1);
         } else if (k === 'red' || k === 'blue') {
             var cats = list.cats.items.length;
             list.cats.move((list.cats.focus + (k === 'blue' ? 1 : -1) + cats) % cats);
@@ -1503,8 +1619,10 @@
 
         // Canli yayinda Sol, film ve dizide Yukari acar. Oklar alt cubuk acikken cubuktaki
         // dugmeler arasinda gezinir.
+        // Bilgisayarda Yukari ok ses, o yuzden filmde yalnizca S acar; cubukta okla gezinme de yoktur.
         var kind = playingKind();
-        if (!kind || (k !== 'yellow' && (k !== (kind === 'live' ? 'left' : 'up') || osdVisible()))) {
+        var desk = !tvLayout();
+        if (!kind || (k !== 'yellow' && (k !== (kind === 'live' ? 'left' : desk ? '' : 'up') || (!desk && osdVisible())))) {
             return false;
         }
 
@@ -1540,14 +1658,15 @@
         }
         listPointer = { x: e.clientX, y: e.clientY };
 
+        addListCss();
         if (!listEdge) {
-            addListCss();
             listEdge = el('xsl-edge');
             ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick'].forEach(function (t) {
                 listEdge.addEventListener(t, function (ev) { ev.stopPropagation(); });
             });
             listEdge.addEventListener('click', function (ev) {
                 consume(ev);
+                listQuietUntil = Date.now() + 400;
                 openList();
             });
         }
@@ -1559,6 +1678,20 @@
         listEdge.classList.add('xsl-edge-on');
         clearTimeout(listEdgeTimer);
         listEdgeTimer = setTimeout(hideEdge, 3500);
+    }
+
+    function onQuietClick(e) {
+        if (Date.now() < listQuietUntil) {
+            consume(e);
+        }
+    }
+
+    function onResize() {
+        if (listOpen) {
+            addListCss();
+            list.cats.redraw();
+            list.chans.redraw();
+        }
     }
 
     function onKey(e) {
@@ -1786,5 +1919,9 @@
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('mousemove', onPointer, true);
+    window.addEventListener('resize', onResize);
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'].forEach(function (t) {
+        window.addEventListener(t, onQuietClick, true);
+    });
     setInterval(tick, 1000);
 })();
