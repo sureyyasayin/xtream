@@ -254,6 +254,9 @@ public class LiveTvSync
             return false;
         }
 
+        // Dogrudan oynatmada sunucu saglayiciya baglanmaz; kanal sayisi siniri yalnizca kapanmamis
+        // (ornegin TV uygulamasi kapatilmis) kayitlar yuzunden yeni kanali engeller.
+        var tunerCount = cfg.LiveDirectPlay ? 0 : Math.Max(0, cfg.LiveTunerCount);
         var changed = false;
         var hosts = (options.TunerHosts ?? Array.Empty<TunerHostInfo>()).ToList();
         var host = hosts.FirstOrDefault(h => h.Id == TunerId);
@@ -275,7 +278,7 @@ public class LiveTvSync
                 Url = m3uPath,
                 FriendlyName = "Xtream",
                 UserAgent = XtreamClient.UserAgent,
-                TunerCount = Math.Max(0, cfg.LiveTunerCount),
+                TunerCount = tunerCount,
                 ImportFavoritesOnly = false,
                 AllowHWTranscoding = true,
                 AllowStreamSharing = !cfg.LiveDirectPlay,
@@ -283,10 +286,10 @@ public class LiveTvSync
             });
             changed = true;
         }
-        else if (host.Url != m3uPath || host.TunerCount != Math.Max(0, cfg.LiveTunerCount) || host.AllowStreamSharing == cfg.LiveDirectPlay)
+        else if (host.Url != m3uPath || host.TunerCount != tunerCount || host.AllowStreamSharing == cfg.LiveDirectPlay)
         {
             host.Url = m3uPath;
-            host.TunerCount = Math.Max(0, cfg.LiveTunerCount);
+            host.TunerCount = tunerCount;
             host.AllowStreamSharing = !cfg.LiveDirectPlay;
             changed = true;
         }
@@ -328,6 +331,34 @@ public class LiveTvSync
         }
 
         return changed;
+    }
+
+    /// <summary>
+    /// Var olan Xtream tuner'inin dogrudan oynatma ayarlarini (kanal siniri, akis paylasimi) hemen
+    /// uygular; ayar degisince gece senkronizasyonunu beklemeye gerek kalmaz. Tuner yoksa bir sey yapmaz.
+    /// </summary>
+    public static bool ApplyTunerSettings(IConfigurationManager config, PluginConfiguration cfg, ILogger logger)
+    {
+        if (config.GetConfiguration("livetv") is not LiveTvOptions options || options.TunerHosts == null)
+        {
+            return false;
+        }
+
+        var host = options.TunerHosts.FirstOrDefault(h => h.Id == TunerId);
+        var tunerCount = cfg.LiveDirectPlay ? 0 : Math.Max(0, cfg.LiveTunerCount);
+        if (host == null || (host.TunerCount == tunerCount && host.AllowStreamSharing != cfg.LiveDirectPlay))
+        {
+            return false;
+        }
+
+        host.TunerCount = tunerCount;
+        host.AllowStreamSharing = !cfg.LiveDirectPlay;
+        config.SaveConfiguration("livetv", options);
+        logger.LogInformation(
+            "Xtream STRM: Canli TV tuner ayari guncellendi (dogrudan oynatma {Direct}, kanal siniri {Count}).",
+            cfg.LiveDirectPlay ? "acik" : "kapali",
+            tunerCount);
+        return true;
     }
 
     private static void WriteIfChanged(string path, string content)

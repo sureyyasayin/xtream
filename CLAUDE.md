@@ -53,6 +53,8 @@ Eklenti hiçbir içerik listesi taşımaz/dağıtmaz; README'deki bu ifadeyi kor
 | `IdleTimeoutStream.cs` | Veri gelmeyen akışı 60 sn sonra keser. |
 | `LiveTvSync.cs` | Canlı kanallar → M3U, XMLTV süzme, Jellyfin Canlı TV tuner/rehber kaydı. |
 | `StaleChannelCleaner.cs` | Hesap/adres değişince veritabanında kalan eski kanal kayıtlarını siler. |
+| `LiveDirectPlayMiddleware.cs` | Canlı kanalları cihazın doğrudan sağlayıcıdan açması (`LiveDirectPlay`, varsayılan açık). `PlaybackInfo` / `LiveStreams/Open` yanıtındaki Xtream canlı kaynağını değiştirir: M3U tuner'ın zorunlu `User-Agent` başlığı (`RequiredHttpHeaders`) silinir (web istemcisi başlıklı kaynağı asla doğrudan oynatmaz), `SupportsDirectPlay=true`, sunucuda aktarma/dönüştürme kapalı. LG webOS/Tizen → `.ts` (hızlı kanal değiştirme; HLS oturumu sağlayıcıda kalıp tek bağlantılı hesapta 403 verdiriyor), tarayıcı/telefon → `.m3u8` (Chrome `.ts` oynatamaz; sağlayıcı CORS `*` veriyor). İstemci `EnableDirectPlay=false` gönderirse dokunulmaz. |
+| `LiveTunerSettingsService.cs` | Açılışta ve ayar değişince tuner'ı doğrudan oynatmaya uygun yapar: kanal sınırı 0, akış paylaşımı kapalı (paylaşım açıkken sunucu sağlayıcıya kendisi bağlanır, istemcinin bağlantısı reddedilir). |
 | `LiveTvZapMiddleware.cs` | Tek bağlantılı hesapta kanal geçişi: aynı cihazın eski canlı yayınını önce kapatır. |
 | `XtreamLiveChannel.cs`, `XtreamVodChannels.cs`, `XtreamCatalog.cs` | Xtream kutuları (IChannel). Veri senkronizasyonun yazdığı katalog dosyalarından okunur, gezinirken Xtream'e istek gitmez. Öğe biçimi değişince dosyadaki `FormatVersion` sabitini artır (Jellyfin önbelleği yenilensin). |
 | `WebClientInjection.cs` | Servis kaydı + ara katman; web istemcisinin `index.html`'ine `LiveTvRemote.js` ekler (Jellyfin dosyalarına dokunmaz). |
@@ -106,7 +108,9 @@ Notlar:
 
 ## Çalışma kuralları
 
+- **Her şey eklentinin içinde olmalı (kullanıcı kuralı, 11.12.2026):** Başka bir bilgisayarda Jellyfin kurulup Xtream eklentisi yüklendiğinde, yalnızca Xtream hesabı ve kategoriler girilerek her şey düzgün çalışmalı. Düzeltme kodla ve **varsayılan ayar değeriyle** yapılır; sunucuda elle yapılan ayar (Jellyfin panelinde, `livetv.xml`'de, `encoding.xml`'de, eklenti XML'inde) çözüm sayılmaz. Jellyfin'in kendi ayarına ihtiyaç varsa eklenti onu kendisi uygular (ör. `LiveTunerSettingsService` tuner'ı ayarlar). Testte sunucuda elle bir şey değiştirdiysen, aynısının kodda varsayılan olduğunu doğrula.
 - **Sunucuya kurmadan, Jellyfin'i yeniden başlatmadan, yayın çıkarmadan ya da sunucu ayarını değiştirmeden önce kullanıcıya sor.** Jellyfin yeniden başlayınca izlenen yayın kesilebilir.
 - Dal adı `claude/<kisa-konu>` (ör. `claude/latin-adlar`); commit + PR aç, **birleştirmeden önce sor**. PR açıklaması Türkçe: ne, neden, nasıl test edildi.
 - Aynı anda başka bir oturum aynı depoda çalışıyor olabilir: kendi dalında çalış, `main`'e doğrudan push etme (yayın betiği hariç).
+- **Sağlayıcıyla test ederken seyrek dene:** art arda kanal açma, hızlı HLS geçişleri ya da sunucu yoklaması + istemci bağlantısının çakışması (hesap `max_connections=1`) sağlayıcının tüm yayınları ~10 dk 403 vermesine yol açıyor (11.12.2026'da yaşandı; API çalışmaya devam eder). Hesap durumu: `player_api.php` → `active_cons`. Kısıt varsa 3 dakikada bir tek istekle bekle.
 - Yanıtlar kısa ve teknik olmayan dille; kullanıcı sonucu ve ne yapması gerektiğini görmek ister.

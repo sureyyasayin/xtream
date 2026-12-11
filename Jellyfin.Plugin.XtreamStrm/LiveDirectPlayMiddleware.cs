@@ -1,0 +1,285 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Jellyfin.Plugin.XtreamStrm.Configuration;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
+
+namespace Jellyfin.Plugin.XtreamStrm;
+
+/// <summary>
+/// Canli kanallari (Jellyfin Canli TV ve "Xtream Canli TV" kutusu) istemcinin dogrudan saglayicidan
+/// acmasini saglar; sunucu yayina hic dokunmaz (tamponlama, ffmpeg, donusturme yok).
+///
+/// Neden gerekli: Jellyfin M3U tuner'i her kanal icin zorunlu "User-Agent" basligi ekler
+/// (RequiredHttpHeaders); web istemcisi (tarayici ve LG webOS uygulamasi) basligi olan kaynagi
+/// asla dogrudan oynatmaz ve yayini sunucu uzerinden aktarir. Kutudaki kanallarda ise Jellyfin
+/// kodek bilgisini bilmedigi icin yayini yazilimla yeniden kodlar (4K'da 0,02x hiz). Bu ara katman
+/// PlaybackInfo ve LiveStreams/Open yanitlarindaki Xtream canli kaynaklarini su sekilde degistirir:
+/// <list type="bullet">
+/// <item>TV (LG webOS / Tizen): MPEG-TS (.ts). TV bunu kendisi oynatir; kanal degisince baglanti hemen
+/// kapanir (tek baglantili hesapta hizli kanal degistirme).</item>
+/// <item>Tarayici, telefon ve digerleri: HLS (.m3u8). Chrome .ts oynatamaz; saglayici HLS'yi CORS
+/// izniyle verir.</item>
+/// </list>
+/// Istemci dogrudan oynatmayi kendisi kapatarak isterse (EnableDirectPlay=false) yanit degistirilmez.
+///
+/// Xtream canli kanalinin PlaybackInfo isteginde sunucunun yayini "acmasi" da atlanir
+/// (AutoOpenLiveStream=false): Jellyfin acarken 3 sn bekleyip yayini kendisi yokluyordu (ffprobe,
+/// ~4,6 sn); bu hem acilisi geciktiriyor hem de tek baglantili hesapta istemcinin baglantisiyla
+/// carpisiyordu. Dogrudan oynatmada sunucunun yayin bilgisine ihtiyaci yok.
+/// </summary>
+public partial class LiveDirectPlayMiddleware
+{
+    private const int MaxRequestBody = 1 << 20;
+
+    private static readonly JsonSerializerOptions WriteOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly RequestDelegate _next;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILogger<LiveDirectPlayMiddleware> _logger;
+
+    public LiveDirectPlayMiddleware(RequestDelegate next, IHttpClientFactory httpClientFactory, ILogger<LiveDirectPlayMiddleware> logger)
+    {
+        _next = next;
+        _httpClientFactory = httpClientFactory;
+        _logger = logger;
+    }
+
+    [GeneratedRegex(@"/(?:Items/[0-9a-fA-F-]{32,36}/PlaybackInfo|LiveStreams/Open)$", RegexOptions.IgnoreCase)]
+    private static partial Regex TargetPath();
+
+    /// <summary>Saglayici adresi: .../live/{kullanici}/{sifre}/{id}.{ts|m3u8}</summary>
+    [GeneratedRegex(@"^(https?://[^/?#]+)(?:/[^?#]*)?/live/[^/]+/[^/]+/(\d{1,12})\.(ts|m3u8)(?:[?#].*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex ProviderLivePath();
+
+    /// <summary>Eklentinin imzali adresi: .../XtreamStrm/Play/{imza}/live/{id}.{ts|m3u8}</summary>
+    [GeneratedRegex(@"/XtreamStrm/Play/[0-9a-fA-F]{24}/live/(\d{1,12})\.(ts|m3u8)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SignedLivePath();
+
+    [GeneratedRegex(@"Web0S|webOS|Tizen|SMART-TV|SmartTV", RegexOptions.IgnoreCase)]
+    private static partial Regex TvUserAgent();
+
+    [GeneratedRegex(@"""EnableDirectPlay""\s*:\s*false", RegexOptions.IgnoreCase)]
+    private static partial Regex DirectPlayDisabled();
+
+    [GeneratedRegex(@"(""AutoOpenLiveStream""\s*:\s*)true", RegexOptions.IgnoreCase)]
+    private static partial Regex AutoOpenTrue();
+
+    [GeneratedRegex(@"/Items/([0-9a-fA-F-]{32,36})/PlaybackInfo$", RegexOptions.IgnoreCase)]
+    private static partial Regex PlaybackInfoItem();
+
+    public async Task InvokeAsync(HttpContext context, ILibraryManager libraryManager)
+    {
+        var request = context.Request;
+        var cfg = Plugin.Instance?.Configuration;
+        if (cfg is not { LiveDirectPlay: true, ProxyStreams: false }
+            || !(HttpMethods.IsPost(request.Method) || HttpMethods.IsGet(request.Method))
+            || !TargetPath().IsMatch(request.Path.Value ?? string.Empty))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
+        // Film ve dizilere dokunulmaz; yalnizca canli kanallar (LiveStreams/Open zaten canli yayindir).
+        var item = PlaybackInfoItem().Match(request.Path.Value ?? string.Empty);
+        if (item.Success
+            && (!Guid.TryParse(item.Groups[1].Value, out var itemId)
+                || !LiveTvZapMiddleware.IsLive(libraryManager.GetItemById(itemId), libraryManager)))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
+        var isTv = TvUserAgent().IsMatch(request.Headers.UserAgent.ToString());
+
+        // LG webOS uygulamasi uzak adresi ancak betik "remotevideo" destegini actiysa oynatir.
+        var body = await ReadBodyAsync(request).ConfigureAwait(false);
+        if ((isTv && !cfg.TvDirectPlay) || DirectPlayTurnedOff(request, body))
+        {
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
+        if (item.Success)
+        {
+            SkipServerOpen(request, body);
+        }
+
+        request.Headers.Remove(HeaderNames.AcceptEncoding);
+        var response = context.Response;
+        var original = response.Body;
+        using var buffer = new MemoryStream();
+        response.Body = buffer;
+        try
+        {
+            await _next(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            response.Body = original;
+        }
+
+        var bytes = buffer.ToArray();
+        if (response.StatusCode == StatusCodes.Status200OK
+            && response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true
+            && !response.Headers.ContainsKey(HeaderNames.ContentEncoding))
+        {
+            try
+            {
+                var rewritten = Rewrite(bytes, cfg, isTv);
+                if (rewritten != null)
+                {
+                    bytes = rewritten;
+                    response.ContentLength = bytes.Length;
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+            {
+                _logger.LogWarning("Xtream STRM: oynatma bilgisi okunamadi, yanit degistirilmedi: {Error}", ex.Message);
+            }
+        }
+
+        await original.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
+    }
+
+    private static async Task<string?> ReadBodyAsync(HttpRequest request)
+    {
+        if (!HttpMethods.IsPost(request.Method) || request.ContentLength is 0 or > MaxRequestBody)
+        {
+            return null;
+        }
+
+        request.EnableBuffering();
+        using var reader = new StreamReader(request.Body, Encoding.UTF8, false, 4096, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(request.HttpContext.RequestAborted).ConfigureAwait(false);
+        request.Body.Position = 0;
+        return body;
+    }
+
+    /// <summary>Istemci dogrudan oynatmayi kendisi kapattiysa (ornegin kalite secimi) dokunulmaz.</summary>
+    private static bool DirectPlayTurnedOff(HttpRequest request, string? body) =>
+        string.Equals(request.Query["EnableDirectPlay"], "false", StringComparison.OrdinalIgnoreCase)
+        || (body != null && DirectPlayDisabled().IsMatch(body));
+
+    /// <summary>Sunucu canli yayini acmasin (bekleme ve yoklama olmasin); kaynak istemciye acilmadan verilir.</summary>
+    private static void SkipServerOpen(HttpRequest request, string? body)
+    {
+        var query = QueryHelpers.ParseQuery(request.QueryString.Value);
+        query["AutoOpenLiveStream"] = "false";
+        request.QueryString = QueryString.Create(query);
+
+        if (body != null && AutoOpenTrue().IsMatch(body))
+        {
+            var bytes = Encoding.UTF8.GetBytes(AutoOpenTrue().Replace(body, "${1}false"));
+            request.Body = new MemoryStream(bytes);
+            request.ContentLength = bytes.Length;
+        }
+    }
+
+    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root)
+        {
+            return null;
+        }
+
+        var sources = new List<JsonObject>();
+        if (root["MediaSources"] is JsonArray list)
+        {
+            sources.AddRange(list.OfType<JsonObject>());
+        }
+
+        if (root["MediaSource"] is JsonObject single)
+        {
+            sources.Add(single);
+        }
+
+        var client = new XtreamClient(_httpClientFactory.CreateClient(), cfg);
+        if (sources.Count == 0 || !client.IsConfigured)
+        {
+            return null;
+        }
+
+        var links = new StreamLinks(client, cfg);
+        var providerHost = Uri.TryCreate(cfg.BaseUrl.Trim(), UriKind.Absolute, out var baseUri) ? baseUri.Host : null;
+        var tvExt = string.Equals(cfg.LiveFormat, "m3u8", StringComparison.OrdinalIgnoreCase) ? "m3u8" : "ts";
+        var ext = isTv ? tvExt : "m3u8";
+        var changed = 0;
+        string? name = null;
+
+        foreach (var source in sources)
+        {
+            var path = source["Path"]?.GetValue<string>();
+            var id = LiveStreamId(path, providerHost);
+            if (id == null)
+            {
+                continue;
+            }
+
+            source["Path"] = links.Live(id, ext);
+            source["Container"] = ext == "m3u8" ? "hls" : "mpegts";
+            source["Protocol"] = "Http";
+            source["IsRemote"] = true;
+            source["SupportsDirectPlay"] = true;
+
+            // Sunucu yayini isleyemesin: istemci oynatamazsa sunucuda yeniden kodlama baslamasin
+            // (4K kanalda islemciyi kilitliyor ve hesabin tek baglantisini tutuyordu).
+            source["SupportsDirectStream"] = false;
+            source["SupportsTranscoding"] = false;
+            source["TranscodingUrl"] = null;
+            source["TranscodingContainer"] = null;
+            source["RequiredHttpHeaders"] = new JsonObject();
+
+            // Sunucu yayini acmadiysa istemci de acmaya calismasin (LiveStreams/Open); adresi oynatsin.
+            if (string.IsNullOrEmpty(source["LiveStreamId"]?.GetValue<string>()))
+            {
+                source["RequiresOpening"] = false;
+                source["RequiresClosing"] = false;
+            }
+            name ??= source["Name"]?.GetValue<string>();
+            changed++;
+        }
+
+        if (changed == 0)
+        {
+            return null;
+        }
+
+        _logger.LogInformation(
+            "Xtream STRM: canli yayin istemciye dogrudan saglayicidan veriliyor ({Name}, {Format}).",
+            name ?? "kanal",
+            ext == "m3u8" ? "HLS" : "MPEG-TS");
+        return Encoding.UTF8.GetBytes(root.ToJsonString(WriteOptions));
+    }
+
+    /// <summary>Kaynak bir Xtream canli yayini ise kanal (stream) kimligi.</summary>
+    internal static string? LiveStreamId(string? path, string? providerHost)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        var signed = SignedLivePath().Match(path);
+        if (signed.Success)
+        {
+            return signed.Groups[1].Value;
+        }
+
+        var m = ProviderLivePath().Match(path);
+        if (!m.Success || providerHost == null
+            || !Uri.TryCreate(m.Groups[1].Value, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Host, providerHost, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return m.Groups[2].Value;
+    }
+}
