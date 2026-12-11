@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.12.0 | 11.12.2026 | Xtream Canlı TV kutusunda kanal değişince eski yayın kapanır |
 | 1.5.11.0 | 08.12.2026 | Filmlerde de yanlış eşleşme koruması, yılı bitişik adlar |
 | 1.5.10.0 | 08.12.2026 | Eşleşmeyen dizilere yanlış TMDb kimliği yazılmaz |
 | 1.5.9.0 | 08.12.2026 | Canlı TV'de art arda yeniden deneme koruması |
@@ -23,6 +24,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.12.0 — Kutuda kanal değiştirme düzeltmesi
+
+- Sorun (11.12.2026): "Xtream Canlı TV" kutusunda kanal değiştirince eski kanalın ffmpeg'i kapanmıyordu. ATV HD 3+ dk kimse izlemeden açık kaldı ve hesabın tek bağlantı hakkını tuttu; yeni açılan TLC HD sağlayıcıdan veri alamadı, STAR TV HD çok yavaş geldi, tarayıcı "Oynatma Hatası" gösterdi. Sağlayıcı ve hesap sağlamdı (Active, max_connections=1).
+- Neden: `LiveTvZapMiddleware` yalnızca `LiveStreamId`'si olan (Jellyfin Canlı TV) yayınları cihaz başına kaydediyordu; kutu kanallarında `LiveStreamId` yok, kanal geçişi algılanmıyordu.
+- Çözüm: kutu kanalları da cihaz başına kaydedilir; aynı cihaz başka bir canlı kanal isteyince eski dönüştürme işi (`KillTranscodingJobs`) kapatılır. `IsPlayback=false` sorguları yok sayılır. Yeni ayar yok (mevcut kumanda ayarı `LiveRemoteControl` açıkken çalışır).
+- Test: sunucuda tanı (`docker top jellyfin`, Jellyfin günlüğü, hesap durumu), sunucuda derleme (hatasız). PR #15.
 
 ## 1.5.11.0 — Filmlerde yanlış eşleşme koruması
 
@@ -154,4 +162,4 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ## Sıradaki / açık işler
 
-- **Yayın bekliyor (PR):** "Xtream Canlı TV" kutusunda kanal değiştirince eski kanalın ffmpeg'i kapanmıyordu. 11.12.2026 tanı: ATV HD (kutudan açılmış) 3+ dk kimse izlemeden açık kaldı, tek bağlantı hakkını tuttu; yeni açılan TLC HD sağlayıcıdan veri alamadı, STAR TV HD çok yavaş geldi, tarayıcı "Oynatma Hatası" gösterdi. Neden: `LiveTvZapMiddleware` yalnızca `LiveStreamId`'si olan (Jellyfin Canlı TV) yayınları kaydediyordu; kutu kanallarında `LiveStreamId` yok, bu yüzden kanal geçişi algılanmıyordu. Düzeltme: kutu kanalları da cihaz başına kaydedilir, başka kanala geçince cihazın eski dönüştürme işi kapatılır; `IsPlayback=false` sorguları yok sayılır. Sağlayıcı/hesap sağlam (Active, max_connections=1).
+- Şu an açık iş yok.
