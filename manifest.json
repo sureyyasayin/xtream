@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.23.0",
+        "changelog": "Izlerken acilan liste telefon ve tablette de: ekrana dokununca sol kenarda dugme cikar (iPhone, iPad, Android). Jellyfin Android uygulamasinda canli kanallar listeli oynaticida acilir ve sunucuda donusturulmeden oynar. Ayar adi: Izlerken liste (varsayilan acik).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.23.0.zip",
+        "checksum": "337e589a4b64b43066f36ace532ca465",
+        "timestamp": "2026-12-11T23:15:36Z"
+      },
+      {
         "version": "1.5.22.0",
         "changelog": "Izlerken acilan liste (kanallar, filmler, sezon ve bolumler) bilgisayardaki tarayicida da: fareyi oynatinca sol kenarda cikan dugme ya da S tusu. Ayar adi: Izlerken liste (varsayilan acik). TV'deki kullanim degismedi.",
         "targetAbi": "12.4.0.0",
