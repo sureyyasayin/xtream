@@ -60,6 +60,13 @@ public sealed partial class StreamLinks
     private string Build(string kind, string id, string ext) =>
         $"{_serverUrl}/XtreamStrm/Play/{Sign(_secret!, kind, id, ext)}/{kind}/{id}.{ext}";
 
+    /// <summary>
+    /// Canli kanal icin eklentinin imzali adresi, verilen sunucu adresiyle (cihazin sunucuya ulastigi
+    /// adres). Sifre gizleme kapali ya da sunucu adresi bilinmiyor olsa da yedek kanal icin kullanilir.
+    /// </summary>
+    public static string SignedLive(string serverBase, string secret, string id, string ext) =>
+        $"{serverBase.TrimEnd('/')}/XtreamStrm/Play/{Sign(Encoding.UTF8.GetBytes(secret), "live", id, ext)}/live/{id}.{ext}";
+
     public static string Sign(byte[] secret, string kind, string id, string ext)
     {
         var mac = HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes($"{kind}/{id}.{ext}"));

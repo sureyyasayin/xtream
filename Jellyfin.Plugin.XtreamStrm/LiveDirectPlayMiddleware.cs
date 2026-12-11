@@ -145,7 +145,8 @@ public partial class LiveDirectPlayMiddleware
         {
             try
             {
-                var rewritten = Rewrite(bytes, cfg, isTv, deviceId);
+                var serverBase = $"{request.Scheme}://{request.Host}{request.PathBase}";
+                var rewritten = Rewrite(bytes, cfg, isTv, deviceId, serverBase);
                 if (rewritten != null)
                 {
                     bytes = rewritten;
@@ -195,7 +196,7 @@ public partial class LiveDirectPlayMiddleware
         }
     }
 
-    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId)
+    private byte[]? Rewrite(byte[] json, PluginConfiguration cfg, bool isTv, string? deviceId, string serverBase)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
         {
@@ -235,7 +236,12 @@ public partial class LiveDirectPlayMiddleware
                 continue;
             }
 
-            source["Path"] = links.Live(id, ext);
+            // Yedek kanal acik ise adres her zaman eklentiden gecer (saglayici reddederse yedege gecilsin).
+            // Sifre gizleme kapaliysa ya da sunucu adresi ayarlanmamissa adres, cihazin bu istegi
+            // gonderdigi sunucu adresiyle uretilir (elle ayar gerekmez).
+            source["Path"] = links.Hidden || !cfg.LiveFallback
+                ? links.Live(id, ext)
+                : StreamLinks.SignedLive(serverBase, Plugin.Instance!.EnsureStreamSecret(), id, ext);
             LiveFallback.NoteRequest(id, deviceId);
             source["Container"] = ext == "m3u8" ? "hls" : "mpegts";
             source["Protocol"] = "Http";
