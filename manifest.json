@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.19.0",
+        "changelog": "https adresle (or. modem alan adi) acilan tarayicida canli TV oynatma hatasi duzeltildi: sayfa https ise kanal Jellyfin uzerinden verilir. TV ve http adres eskisi gibi dogrudan saglayicidan",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.19.0.zip",
+        "checksum": "971d78738c47c656383f4fc187c5e4b8",
+        "timestamp": "2026-12-11T20:51:34Z"
+      },
+      {
         "version": "1.5.18.0",
         "changelog": "Jellyfin https adresle (or. modem alan adi) acilinca tarayicida canli TV oynatma hatasi duzeltildi: tarayici http yayini engelledigi icin kanal Jellyfin uzerinden verilir (ses gerekirse cevrilir). TV ve http adres eskisi gibi dogrudan saglayicidan",
         "targetAbi": "12.4.0.0",
