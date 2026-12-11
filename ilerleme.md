@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.23.0 | 12.12.2026 | İzlerken liste iPhone/iPad ve Android telefon/tablette de |
 | 1.5.22.0 | 12.12.2026 | İzlerken liste bilgisayardaki tarayıcıda da (fareyle sol kenar düğmesi ya da S tuşu) |
 | 1.5.21.0 | 12.12.2026 | TV'de izlerken solda liste: canlı TV'de kategori → kanal, filmde kategori → film, dizide sezon → bölüm |
 | 1.5.20.0 | 11.12.2026 | https sayfa için yedek işaret (çerez gitmezse adres işareti) |
@@ -34,6 +35,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.23.0 — Liste telefon ve tablette de (iOS, Android)
+
+- İstek: listenin iOS ve Android'de de açılması. Kullanıcının cihazları: Jellyfin iOS 1.8.0 ve Samsung SM-T818 tablet (Jellyfin for Android 2.7.3).
+- Yapılan: `touchLayout()` ve `TOUCH_CSS`: ekrana dokununca sol kenar düğmesi, parmakla kaydırma, ✕ ve ‹ düğmeleri, dik telefonda tek sütun, çentik payı, döndürmeye uyum. Geri tuşu liste açıkken yalnızca listeyi kapatır.
+- Sınır: Android uygulaması videoyu kendi oynatıcısında (ExoPlayer) açınca web arayüzü görünmez, liste çıkamaz. Uygulamada istemci ayarları → oynatıcı türü → Web oynatıcı gerekir.
+- Test (yayından önce): gerçek verili deneme sayfası, 390×700 ve 844×390 çerçevelerde canlı, film, dizi; kaydırma, seçme, döndürme, Geri, ✕. TV ve bilgisayar görünümü yeniden denendi, değişmedi. Gerçek telefon/tablette henüz denenmedi.
 
 ## 1.5.22.0 — Liste bilgisayardaki tarayıcıda da
 
@@ -266,6 +274,8 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
+- Telefon/tablet listesi (1.5.23.0) iPhone'da ve Samsung tablette (Web oynatıcı seçilerek) denenecek.
+- Android uygulamasının kendi oynatıcısı canlı kanalı sunucuda dönüştürterek açıyor (12.12.2026, SM-T818, A HABER HD `Transcode`); doğrudan oynatmaya alınabilir mi bakılacak.
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").
 - http adresle açılan tarayıcıda MP2 sesli canlı kanallar açılmıyor (ör. VIASAT HISTORY 4K). https adresle (1.5.18.0) Jellyfin sesi çevirdiği için açılır. http sayfa için de istenirse aynı yol kullanılabilir (kullanıcıya soruldu).
 - Chrome'da EAC3/AC3 sesli filmlerde sunucu yalnızca sesi dönüştürür (Chrome bu sesleri çözemiyor). ASS altyazı seçilince görüntüye yakma (yazılımla tam dönüştürme) olabiliyor (09.12.2026 günlüğü); gerekirse incelenecek.
