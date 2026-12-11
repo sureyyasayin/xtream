@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,20 +13,26 @@ public class LiveTvRemoteController : ControllerBase
 {
     private const string ResourceName = "Jellyfin.Plugin.XtreamStrm.Web.LiveTvRemote.js";
 
-    private static readonly Lazy<string> Script = new(() =>
+    private static readonly Lazy<string> Script = new(() => Read(ResourceName));
+
+    private static readonly Lazy<string> ThemeScript = new(() => Read("Jellyfin.Plugin.XtreamStrm.Web.Themes.js"));
+
+    private static readonly Lazy<string> ThemeStyles = new(() => Read("Jellyfin.Plugin.XtreamStrm.Web.Themes.css"));
+
+    private static string Read(string name)
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException(ResourceName + " bulunamadi.");
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException(name + " bulunamadi.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
-    });
+    }
 
     [HttpGet("LiveTvRemote.js")]
     public ActionResult Get()
     {
         Response.Headers.CacheControl = "no-cache";
         var cfg = Plugin.Instance?.Configuration;
-        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay))
+        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes))
         {
             return Content(string.Empty, "application/javascript; charset=utf-8");
         }
@@ -35,7 +42,15 @@ public class LiveTvRemoteController : ControllerBase
             + ",arrows:" + B(cfg.LiveRemoteArrows)
             + ",list:" + B(cfg.LiveChannelList)
             + ",libraryCard:" + B(cfg.OpenLibraryCard)
-            + ",remoteVideo:" + B(cfg.TvDirectPlay) + "};\n";
-        return Content(settings + Script.Value, "application/javascript; charset=utf-8");
+            + ",remoteVideo:" + B(cfg.TvDirectPlay)
+            + ",theme:" + JsonSerializer.Serialize(cfg.DefaultTheme ?? string.Empty) + "};\n";
+        return Content(settings + (cfg.Themes ? ThemeScript.Value + "\n" : string.Empty) + Script.Value, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet("Themes.css")]
+    public ActionResult GetThemes()
+    {
+        Response.Headers.CacheControl = "no-cache";
+        return Content(Plugin.Instance?.Configuration.Themes == true ? ThemeStyles.Value : string.Empty, "text/css; charset=utf-8");
     }
 }
