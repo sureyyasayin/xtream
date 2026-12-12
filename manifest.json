@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.25.0",
+        "changelog": "Izlerken acilan listede arama, favoriler, son izlenenler ve bu hafta eklenenler. Film ve dizi sayfasinda ek bilgiler ve serinin diger filmleri (ayar: DetailInfo, varsayilan acik). TMDb'de bilgisi olmayan film ve dizilerde ozet, oyuncu, tur ve afis saglayicidan alinir (ayar: ProviderInfo, varsayilan acik; filmler gecede en fazla 400).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.25.0.zip",
+        "checksum": "b1644c36813a1d3891ef957c1863e18e",
+        "timestamp": "2026-12-12T02:56:15Z"
+      },
+      {
         "version": "1.5.24.0",
         "changelog": "10 secilebilir tema: Performans, Dinamik, Gorsel Solen, Sinema, Buzlu Cam, Gece Mavisi, Zumrut, Gun Batimi, Sade, Klasik. Kullanici simgesi > Ayarlar > Tema bolumunden her cihaz kendi temasini secer. Varsayilan acik (Dinamik); eklenti ayarlarindan varsayilan tema degisir ya da temalar kapatilir.",
         "targetAbi": "12.4.0.0",
