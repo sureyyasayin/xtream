@@ -36,6 +36,10 @@ public sealed partial class TmdbTitles
     /// <summary>TMDb'ye bu turda ulasilamadi mi (ulasilamazsa sonuc kaydedilmez, sonra yeniden denenir).</summary>
     public bool Failed { get; private set; }
 
+    /// <summary>TMDb kaydi ("tv/1", "tv/1/season/2", "movie/3") verilen dilde; kayit yoksa ya da ulasilamazsa (Failed) null.</summary>
+    public Task<JsonElement?> LocalAsync(string path, string language, CancellationToken ct) =>
+        GetAsync(path + "?language=" + Uri.EscapeDataString(language), ct);
+
     [GeneratedRegex(@"\s*\((?:19|20)\d{2}\)\s*$")]
     private static partial Regex TrailingYear();
 
@@ -517,7 +521,7 @@ public sealed partial class TmdbTitles
             if (!resp.IsSuccessStatusCode)
             {
                 Failed = true;
-                _logger.LogWarning("Xtream STRM: TMDb istegi basarisiz ({Status}); Latin adlar sonraki senkronizasyonda yeniden denenecek.", (int)resp.StatusCode);
+                _logger.LogWarning("Xtream STRM: TMDb istegi basarisiz ({Status}); kalanlar sonraki senkronizasyonda yeniden denenecek.", (int)resp.StatusCode);
                 return null;
             }
 

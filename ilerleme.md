@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.27.0 | 12.12.2026 | Ana sayfada favori dizilerin yeni bölümleri; listede son eklenen film ve diziler; İngilizce kalan açıklamalar Türkçeye |
 | 1.5.26.0 | 12.12.2026 | Tarayıcıda kesilen canlı yayına kendiliğinden yeniden bağlanma |
 | 1.5.25.0 | 12.12.2026 | İzlerken listede arama, favoriler, son izlenenler ve bu hafta eklenenler; film/dizi sayfasında ek bilgiler ve serinin filmleri; TMDb'de olmayanlara sağlayıcının bilgisi |
 | 1.5.24.0 | 12.12.2026 | 10 seçilebilir tema (Performans, Dinamik, Görsel Şölen, Sinema…), her cihaz kendi temasını seçer |
@@ -38,6 +39,30 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.27.0 — Favori dizilerin yeni bölümleri, son eklenenler, Türkçe açıklamalar
+
+### Favori dizilerin yeni bölümleri
+
+- İstek: favori dizilere son eklenen bölümler görünsün.
+- Yapılan: ana sayfada "Sıradaki"nin altında **Favorilerimden yeni bölümler** satırı (son 30 gün, izlenmemiş; dizi başına bir kart, kaç yeni bölüm ve ne zaman geldiği) ve izlerken açılan dizi listesinde aynı adlı grup. Yeni ayar `FavoriteEpisodes`, varsayılan açık.
+- Bölüm tarihi: sağlayıcı bölümlerin tarihini toplu vermiyor. Film ve bölümler aynı sayaçtan numaralandığı için film listesindeki numara → tarih eşinden hesaplanıyor (`StreamDates`). Ek istek yok, ilk senkronizasyondan itibaren çalışır.
+
+### Son eklenen filmler ve diziler
+
+- Sorun: 1.5.25.0'daki "Bu hafta eklenenler" listede görünmüyordu. Tarihler senkronizasyonda alınıyor, sürüm ise o geceki senkronizasyondan sonra kurulmuştu; tarih olmayınca grup gizleniyordu.
+- Yapılan: gruplar **Son eklenen filmler**, **Son eklenen diziler** (sağlayıcının dizi numarasına göre) ve **Yeni bölüm gelenler** oldu; 7 gün sınırı kalktı, en yeni 100 içerik. Böylece sakin haftada da boş kalmaz.
+
+### İngilizce kalan açıklamalar
+
+- Sorun: bazı film ve dizilerin açıklaması İngilizce; "veriyi yenile" deyince Türkçe oluyor. 12.12.2026'da 528 dizi, 203 film, 14.622 bölüm.
+- Neden: 09.12.2026 06:10–07:45 arasındaki toplu yenilemede TMDb çoğu diziye cevap vermemiş (o aralıkta yenilenenlerin çoğu İngilizce, hemen öncesinde neredeyse hiç yok); Jellyfin boşluğu TheTVDB ve OMDb'nin İngilizce metniyle doldurmuş, dolu alanı sonraki taramalar değiştirmiyor. O günün günlüğü artık durmadığı için hata satırı görülmedi. Filmlerde neden farklı: örneğe alınan 26 filmin hiçbirinin TMDb'de Türkçe açıklaması yok.
+- Yapılan: `LocalTextPostScanTask` — her taramadan sonra TMDb'deki Türkçe metin, yoksa sağlayıcının özeti yazılır; İngilizce kalmış dizi ve bölüm adı da düzelir. Yeni ayar `LocalizeTexts`, varsayılan açık.
+
+### Test
+
+- Sıfırdan kurulan Jellyfin + sahte sağlayıcı, iki senkronizasyon: ilk gece bütün gruplar dolu; ikinci gece favori diziye gelen 2 bölüm göründü, yeniden yüklenen eski bölüm yeni sayılmadı, izlenen bölüm kalktı, ek istek yok. Metinleri İngilizceye çevrilen 5 film/dizi ve 10 bölüm taramadan sonra Türkçe oldu (8 TMDb isteği).
+- Tarayıcı: bilgisayar, TV görünümü (ok, OK, Geri; seçim yerinde kalıyor) ve 390 piksel telefon.
 
 ## 1.5.26.0 — Kesilen canlı yayına yeniden bağlanma (tarayıcı)
 
@@ -328,7 +353,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ## Sıradaki / açık işler
 
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
-- 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek. "Bu hafta eklenenler" 13.12.2026 04:00 senkronizasyonundan sonra dolar.
+- 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek.
 - Yeniden bağlanma (1.5.26.0): kullanıcı denedi, yayın kesilmedi (12.12.2026): bilgisayarda DISCOVERY CHANNEL UHD ve VIASAT HISTORY UHD, TV'de (`.ts`) VIASAT HISTORY UHD (7 dk). Gerçek bir sağlayıcı kesintisini karşıladığı henüz ayrıca görülmedi; tarayıcı konsolunda `[Xtream] canli yayin …` satırları yazar. iPhone ve LG TV'de kanal yeniden başlarsa ne olduğu bilinmiyor; şikâyet gelirse bakılacak.
 - Film künyeleri (1.5.25.0): birkaç gece sonra günlükte "kalan: 0" görülmeli; özetsiz film sayısı yeniden sayılacak.
 - Sağlayıcı adresi değişirse Jellyfin kanallara yeni kimlik verir; kanal favorileri ve son izlenenler o zaman sıfırlanır.

@@ -804,8 +804,8 @@
      *   episodes  sezonlar -> bolumler
      *
      * Kategorilerin ustunde ozel gruplar (g.special) vardir: find (arama), fav (Jellyfin'deki favoriler),
-     * recent (son izlenenler), new (bu hafta eklenenler; yalnizca film ve dizi). Film ve dizide bunlari
-     * sunucu verir (WatchListController), kanallarda burada hesaplanir.
+     * recent (son izlenenler); filmde new (son eklenenler); dizide favnew (favorilere gelen bolumler), new (yeni
+     * bolum gelenler), newseries (son eklenen diziler). Film ve dizide bunlari sunucu verir (WatchListController), kanallarda burada hesaplanir.
      *
      * Acma   : canli yayinda Sol ok, film ve dizide Yukari ok (alt cubuk gizliyken); hepsinde Sari
      *          tus ya da isaretciyle sol kenardaki dugme. Sol ok filmde geri sardigi icin ona kalir.
@@ -1068,7 +1068,7 @@
                 pin++;
             }
             // Alcak ekranda (yatay telefon) kategorilere yer kalmaz: hepsi birlikte kayar.
-            if (pin * rowHeight() > pins.parentNode.clientHeight * .42) {
+            if (pin * rowHeight() > pins.parentNode.clientHeight * .52) {
                 pin = 0;
             }
             pins.textContent = '';
@@ -1259,7 +1259,9 @@
         find: '<path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>',
         fav: '<path d="M12 20.5l-1.3-1.2C6 15.1 3 12.3 3 8.9A4.9 4.9 0 0 1 7.9 4c1.6 0 3.1.7 4.1 1.9A5.4 5.4 0 0 1 16.1 4 4.9 4.9 0 0 1 21 8.9c0 3.4-3 6.2-7.7 10.4z"/>',
         recent: '<circle class="xsl-stroke" cx="12" cy="12" r="8.5"/><path class="xsl-stroke" d="M12 7.5V12l3 2"/>',
-        'new': '<path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1L2.5 12l7.1-2.4z"/>'
+        'new': '<path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1L2.5 12l7.1-2.4z"/>',
+        favnew: '<path d="M10 20.5l-1.2-1.1C4.4 15.4 1.5 12.8 1.5 9.6A4.6 4.6 0 0 1 6.1 5c1.5 0 2.9.7 3.9 1.8A5.1 5.1 0 0 1 13.9 5c.6 0 1.1.1 1.6.3-.4.8-.6 1.7-.6 2.6 0 3 2.1 5.4 4.9 5.9-1.4 2-3.8 4.1-7.4 7.3z"/><path d="M20 3h1.8v3.2H25v1.8h-3.2v3.2H20V8h-3.2V6.2H20z" transform="translate(-1.6 0)"/>',
+        newseries: '<path d="M4 6H2v14a2 2 0 0 0 2 2h14v-2H4zm16-4H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4z"/>'
     };
 
     function icon(parent, cls, name) {
@@ -2107,7 +2109,7 @@
         list.playing = session.item && (kind === 'series' ? session.item.SeriesId : session.item.Id);
         getJson('XtreamStrm/WatchList/' + kind, target ? { playing: target } : {}).then(function (r) {
             var groups = (Array.isArray(r) ? r : []).map(function (c) {
-                var special = /^(fav|recent|new)$/.test(c.key) ? c.key : null;
+                var special = /^(fav|favnew|recent|new|newseries)$/.test(c.key) ? c.key : null;
                 return { name: c.name, key: c.key, kind: kind, count: c.count, special: special, here: c.here, items: special && c.count === 0 ? [] : null };
             });
             if (groups.length) {

@@ -15,7 +15,7 @@ namespace Jellyfin.Plugin.XtreamStrm.Api;
 /// Film ya da dizi izlerken ekranin solunda acilan listenin verisi: Xtream kategorileri ve
 /// kategorideki filmlerin/dizilerin kutuphanedeki karsiligi. Kategoriler senkronizasyonun yazdigi
 /// katalogdan okunur (saglayiciya istek gitmez); yalnizca kullanicinin gorebildigi ogeler doner.
-/// Kategorilerin basinda ozel gruplar vardir: favoriler, son izlenenler, bu hafta eklenenler; ayrica arama.
+/// Kategorilerin basinda ozel gruplar vardir: favoriler, son izlenenler, son eklenenler; ayrica arama.
 /// </summary>
 [ApiController]
 [Route("XtreamStrm/WatchList")]
@@ -25,9 +25,12 @@ public class WatchListController : ControllerBase
     private const string FavoritesKey = "fav";
     private const string RecentKey = "recent";
     private const string NewKey = "new";
+    private const string NewSeriesKey = "newseries";
+    private const string FavoriteNewKey = "favnew";
     private const string FindKey = "find";
     private const int RecentCount = 30;
     private const int FindCount = 100;
+    private const int NewCount = 100;
 
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
@@ -55,10 +58,23 @@ public class WatchListController : ControllerBase
 
             // Sayisi verilmez: sorgusu binlerce bolumde saniyeler surer, yalnizca grup acilinca yapilir.
             list.Add(new { key = RecentKey, name = "Son izlenenler", count = (int?)null, here = false });
-            var added = NewPaths(kind).Count();
-            if (added > 0)
+            void Add(string key, string name, int count)
             {
-                list.Add(new { key = NewKey, name = IsSeries(kind) ? "Bu hafta yeni bölüm gelenler" : "Bu hafta eklenenler", count = added, here = false });
+                if (count > 0)
+                {
+                    list.Add(new { key, name, count, here = false });
+                }
+            }
+
+            if (IsSeries(kind))
+            {
+                Add(FavoriteNewKey, "Favorilerimden yeni bölümler", NewEpisodes.ForFavorites(user, _libraryManager).Count);
+                Add(NewKey, "Yeni bölüm gelenler", NewPaths(kind).Count());
+                Add(NewSeriesKey, "Son eklenen diziler", NewSeriesPaths().Count());
+            }
+            else
+            {
+                Add(NewKey, "Son eklenen filmler", NewPaths(kind).Count());
             }
         }
 
@@ -89,6 +105,8 @@ public class WatchListController : ControllerBase
             FavoritesKey => favorites,
             RecentKey => Recent(type, user),
             NewKey => ByPath(type, NewPaths(kind)),
+            NewSeriesKey => ByPath(type, NewSeriesPaths()),
+            FavoriteNewKey => NewEpisodes.ForFavorites(user, _libraryManager).Select(n => n.Series.Id),
             FindKey => Find(type, q),
             _ => ByPath(type, Categories(kind).FirstOrDefault(c => CatalogStore.Hash(c.Name) == key).Paths)
         }).Distinct().ToArray();
@@ -176,18 +194,27 @@ public class WatchListController : ControllerBase
             .ToList();
     }
 
-    /// <summary>Saglayiciya son 7 gunde eklenenler (dizide: yeni bolumu gelenler), yeniden eskiye.</summary>
+    /// <summary>Saglayiciya son eklenen filmler; dizide son eklenen bolumlerin dizileri. Yeniden eskiye.</summary>
     private static IEnumerable<string> NewPaths(string kind)
     {
-        var since = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds();
         var all = IsSeries(kind)
-            ? CatalogStore.Load<SeriesCatalog>(CatalogPath(kind)).Categories.SelectMany(c => c.Series).Select(s => (Path: s.Dir, s.Added))
+            ? CatalogStore.Load<SeriesCatalog>(CatalogPath(kind)).Categories.SelectMany(c => c.Series).Select(s => (Path: s.Dir, Added: s.Episodes.Max(e => e.Added) ?? s.Added))
             : CatalogStore.Load<VodCatalog>(CatalogPath(kind)).Categories.SelectMany(c => c.Items).Select(m => (m.Path, m.Added));
-        return all.Where(x => x.Path != null && x.Added >= since)
+        return all.Where(x => x.Path != null && x.Added != null)
             .OrderByDescending(x => x.Added)
             .Select(x => x.Path!)
-            .Distinct();
+            .Distinct()
+            .Take(NewCount);
     }
+
+    /// <summary>Saglayiciya son eklenen diziler (dizi numarasi sirayla verilir), yeniden eskiye.</summary>
+    private static IEnumerable<string> NewSeriesPaths() =>
+        CatalogStore.Load<SeriesCatalog>(CatalogPath("series")).Categories.SelectMany(c => c.Series)
+            .Where(s => s.Dir != null && s.Id != null)
+            .OrderByDescending(s => s.Id)
+            .Select(s => s.Dir!)
+            .Distinct()
+            .Take(NewCount);
 
     /// <summary>Ada gore arama: butun sozcukler gecmeli; adi boyle baslayanlar once.</summary>
     private IEnumerable<Guid> Find(BaseItemKind type, string? q)

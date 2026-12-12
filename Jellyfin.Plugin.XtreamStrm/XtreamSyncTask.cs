@@ -311,6 +311,9 @@ public class XtreamSyncTask : IScheduledTask
             return;
         }
 
+        // Bolumlerin eklenme tarihi bu listeden hesaplanir (SyncSeriesAsync).
+        run.Dates = StreamDates.From(doc.RootElement);
+
         // Kategori adlari ve sirasi ("Xtream Filmler" kutusu icin); alinamazsa katalog bu tur yenilenmez.
         var catOrder = new List<string>();
         var catNames = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -501,7 +504,7 @@ public class XtreamSyncTask : IScheduledTask
             }
             else if (lacking.Contains(file) && NeedsInfo(info))
             {
-                // TMDb'de var ama ozeti yok: kunye alinir, taramadan sonra ProviderInfoPostScanTask yazar.
+                // TMDb'de var ama ozeti yok ya da Ingilizce: kunye alinir, taramadan sonra Provider/LocalTextPostScanTask yazar.
                 run.InfoWanted.Add((id, null));
             }
 
@@ -535,14 +538,15 @@ public class XtreamSyncTask : IScheduledTask
     private static bool NeedsInfo(ProviderInfo? info) =>
         info == null || (!info.HasText() && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - info.At > EmptyInfoRecheckDays * 86400L);
 
-    /// <summary>Kutuphanede ozeti olmayan filmlerin yollari.</summary>
+    /// <summary>Kutuphanede ozeti olmayan ya da Ingilizce kalan filmlerin yollari.</summary>
     private HashSet<string> MoviesWithoutOverview() =>
         _libraryManager.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = new[] { BaseItemKind.Movie },
             Recursive = true,
             DtoOptions = new MediaBrowser.Controller.Dto.DtoOptions(false) { EnableImages = false, EnableUserData = false }
-        }).Where(i => string.IsNullOrWhiteSpace(i.Overview) && !string.IsNullOrEmpty(i.Path)).Select(i => i.Path).ToHashSet(StringComparer.Ordinal);
+        }).Where(i => !string.IsNullOrEmpty(i.Path)
+            && (string.IsNullOrWhiteSpace(i.Overview) || (Plugin.Instance!.Configuration.LocalizeTexts && LocalTextPostScanTask.NeedsLocalText(i)))).Select(i => i.Path).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Jellyfin'de bilgisi olmayan filmlerin saglayicidaki kunyesi (get_vod_info): ozet, tur, oyuncular, yonetmen,
@@ -1112,6 +1116,7 @@ public class XtreamSyncTask : IScheduledTask
         var meta = new Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating, ProviderInfo? Info)>(StringComparer.OrdinalIgnoreCase);
         var selectedSeries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changed = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var numbers = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var all = await client.GetAsync("get_series", null, ct).ConfigureAwait(false);
@@ -1130,6 +1135,11 @@ public class XtreamSyncTask : IScheduledTask
                         if (ParseUnix(XtreamClient.Str(el, "last_modified")) is { } at && at > changed.GetValueOrDefault(name.Trim()))
                         {
                             changed[name.Trim()] = at;
+                        }
+
+                        if (ParseUnix(XtreamClient.Str(el, "series_id")) is { } number && number > numbers.GetValueOrDefault(name.Trim()))
+                        {
+                            numbers[name.Trim()] = number;
                         }
 
                         meta.TryAdd(
@@ -1256,11 +1266,19 @@ public class XtreamSyncTask : IScheduledTask
                             Year = ParseYear(sm.Year),
                             Rating = ParseRating(sm.Rating),
                             Tmdb = sm.Tmdb,
+                            Id = numbers.TryGetValue(seriesName, out var sid) ? sid : null,
                             Added = changed.TryGetValue(seriesName, out var at) ? at : null
                         };
                     }
 
-                    si.Episodes.Add(new EpisodeItem { S = season, E = number, Id = um.Groups[1].Value, Ext = um.Groups[2].Value.ToLowerInvariant() });
+                    si.Episodes.Add(new EpisodeItem
+                    {
+                        S = season,
+                        E = number,
+                        Id = um.Groups[1].Value,
+                        Ext = um.Groups[2].Value.ToLowerInvariant(),
+                        Added = run.Dates?.Of(um.Groups[1].Value, si.Added)
+                    });
                 }
 
                 if (!folders.TryGetValue(seriesName, out var f))
@@ -1377,7 +1395,45 @@ public class XtreamSyncTask : IScheduledTask
                 }
             }
 
+            SettleEpisodeDates(result, CatalogStore.Load<SeriesCatalog>(Plugin.Instance!.SeriesCatalogPath));
             CatalogStore.Save(Plugin.Instance!.SeriesCatalogPath, result);
+        }
+    }
+
+    /// <summary>
+    /// Bolum tarihlerinin son hali. Saglayici bolumu yeniden yukleyince numarasi degisir; daha once bilinen bolum
+    /// yeni sayilmasin diye eski tarih korunur. Tarih hesaplanamayan saglayicida dizinin degisme ani, onceki
+    /// katalogda olmayan bolumlere (dizi yeniyse son bolume) yazilir.
+    /// </summary>
+    private static void SettleEpisodeDates(SeriesCatalog catalog, SeriesCatalog previous)
+    {
+        static string Key(CatalogSeries s, EpisodeItem e) => s.Name + "|" + e.S + "|" + e.E;
+        var known = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in previous.Categories.SelectMany(c => c.Series))
+        {
+            names.Add(s.Name);
+            foreach (var e in s.Episodes)
+            {
+                known[Key(s, e)] = known.TryGetValue(Key(s, e), out var first) && !(e.Added < first) ? first ?? e.Added : e.Added;
+            }
+        }
+
+        foreach (var s in catalog.Categories.SelectMany(c => c.Series).Where(s => s.Episodes.Count > 0))
+        {
+            var last = s.Episodes.MaxBy(e => (e.S, e.E));
+            foreach (var e in s.Episodes)
+            {
+                var old = known.TryGetValue(Key(s, e), out var first);
+                if (first != null && (e.Added == null || first < e.Added))
+                {
+                    e.Added = first;
+                }
+                else if (e.Added == null && (names.Contains(s.Name) ? !old : e == last))
+                {
+                    e.Added = s.Added;
+                }
+            }
         }
     }
 
@@ -1616,6 +1672,9 @@ public class XtreamSyncTask : IScheduledTask
 
     private sealed class RunState
     {
+        /// <summary>Yayin numarasi -> eklenme tarihi (film listesinden); bilinmiyorsa bos.</summary>
+        public StreamDates? Dates { get; set; }
+
         private readonly HashSet<string> _ownedDirs;
 
         public RunState(Manifest manifest)
