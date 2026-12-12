@@ -319,6 +319,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ## Sıradaki / açık işler
 
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
+- 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek. "Bu hafta eklenenler" 13.12.2026 04:00 senkronizasyonundan sonra dolar.
 - Film künyeleri (1.5.25.0): birkaç gece sonra günlükte "kalan: 0" görülmeli; özetsiz film sayısı yeniden sayılacak.
 - Sağlayıcı adresi değişirse Jellyfin kanallara yeni kimlik verir; kanal favorileri ve son izlenenler o zaman sıfırlanır.
 - Android uygulamasının kendi oynatıcısına geçiş (web oynatıcının açamadığı canlı kanal, 1.5.23.0) gerçek cihazda henüz görülmedi; yalnızca taklit ortamda denendi.
