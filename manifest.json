@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.27.0",
+        "changelog": "Ana sayfada favori dizilerinizin yeni bolumleri (Favorilerimden yeni bolumler); izlerken listede Son eklenen filmler, Son eklenen diziler ve Yeni bolum gelenler; Ingilizce kalan film, dizi ve bolum aciklamalari taramadan sonra Turkceye cevrilir. Hepsi varsayilan acik, ayarlardan kapatilabilir.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.27.0.zip",
+        "checksum": "daeeedeb6a0b73ce9f041306585e5607",
+        "timestamp": "2026-12-12T11:48:27Z"
+      },
+      {
         "version": "1.5.26.0",
         "changelog": "Tarayicida canli kanal izlerken yayin kisa sure kesilirse oynatici kapanmaz, kendiliginden yeniden baglanir (ayar: LiveReconnect, varsayilan acik).",
         "targetAbi": "12.4.0.0",
