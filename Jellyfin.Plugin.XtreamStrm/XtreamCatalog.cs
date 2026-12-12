@@ -70,6 +70,9 @@ public sealed class CatalogSeries
 
     public string? Tmdb { get; set; }
 
+    /// <summary>Saglayicidaki dizi numarasi (buyuk olan daha yeni eklenmistir); bilinmiyorsa bos.</summary>
+    public long? Id { get; set; }
+
     /// <summary>Saglayicida son degistigi an, yani son bolumun eklenmesi (Unix saniyesi); bilinmiyorsa bos.</summary>
     public long? Added { get; set; }
 
@@ -102,6 +105,9 @@ public sealed class EpisodeItem
     public string Id { get; set; } = string.Empty;
 
     public string Ext { get; set; } = "mp4";
+
+    /// <summary>Saglayiciya eklendigi an (Unix saniyesi, bkz. StreamDates); bilinmiyorsa bos.</summary>
+    public long? Added { get; set; }
 }
 
 /// <summary>Katalog dosyalarini yazar/okur; okunan katalog dosya degismedikce bellekte tutulur.</summary>

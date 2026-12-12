@@ -95,6 +95,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Film ve dizi sayfasina ek bilgiler (durum, tarihler, butce, ulke, yayin yeri...) ve serinin filmlerini ekle.</summary>
     public bool DetailInfo { get; set; } = true;
 
+    /// <summary>Ana sayfada kullanicinin favori dizilerine son gelen, izlenmemis bolumler.</summary>
+    public bool FavoriteEpisodes { get; set; } = true;
+
     /// <summary>Cihazinda tema secmemis kullanicilar icin tema (anahtarlar Web/Themes.js'te; "klasik" = Jellyfin'in gorunumu).</summary>
     public string DefaultTheme { get; set; } = "dinamik";
 
@@ -163,6 +166,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// sure ve resimleri kullan. Film kunyeleri gecede en fazla 400 tane, film basina bir kez alinir.
     /// </summary>
     public bool ProviderInfo { get; set; } = true;
+
+    /// <summary>
+    /// Ingilizce kalan aciklamalari her taramadan sonra kutuphanenin diliyle degistir (TMDb'deki ceviri, yoksa saglayicinin ozeti).
+    /// </summary>
+    public bool LocalizeTexts { get; set; } = true;
 
     /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:

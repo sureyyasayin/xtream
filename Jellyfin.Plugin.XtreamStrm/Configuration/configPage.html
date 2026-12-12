@@ -137,6 +137,12 @@
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">Film ya da dizi sayfasına durum, vizyon ve dijital yayın tarihleri, bütçe, hasılat, ülke, dil, yapımcı, dizide kanal ve sonraki bölüm, Türkiye'de yayınlandığı yerler ve serinin diğer filmleri eklenir. Bilgiler TMDb'den alınır.</div>
 
+                <label class="checkboxContainer">
+                    <input id="xsFavoriteEpisodes" type="checkbox" is="emby-checkbox" />
+                    <span>Ana sayfada favori dizilerin yeni bölümleri</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Jellyfin'de kalple işaretlediğiniz dizilere son 30 günde gelen ve izlemediğiniz bölümler ana sayfada ayrı bir satırda gösterilir. Yeni bölüm yoksa satır görünmez.</div>
+
                 <h3>Tema</h3>
                 <label class="checkboxContainer">
                     <input id="xsThemes" type="checkbox" is="emby-checkbox" />
@@ -230,6 +236,10 @@
                     <span>TMDb'de bilgisi olmayan film ve dizilerde sağlayıcının verdiği özet, tür, oyuncu, yönetmen, fragman ve resimleri kullan (film bilgileri her gece en fazla 400 film için alınır)</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsLocalizeTexts" type="checkbox" is="emby-checkbox" />
+                    <span>İngilizce kalan film, dizi ve bölüm açıklamalarını her taramadan sonra kütüphanenin diline (Türkçe) çevir: TMDb'deki Türkçe metin, yoksa sağlayıcının özeti kullanılır</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
                     <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews", yılı bitişik "Rio2011") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
                 </label>
@@ -317,7 +327,9 @@
                     $(page, '#xsStrictSeries').checked = c.StrictSeriesMatch !== false;
                     $(page, '#xsStrictMovies').checked = c.StrictMovieMatch !== false;
                     $(page, '#xsProviderInfo').checked = c.ProviderInfo !== false;
+                    $(page, '#xsLocalizeTexts').checked = c.LocalizeTexts !== false;
                     $(page, '#xsDetailInfo').checked = c.DetailInfo !== false;
+                    $(page, '#xsFavoriteEpisodes').checked = c.FavoriteEpisodes !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
@@ -369,7 +381,9 @@
                     c.StrictSeriesMatch = $(page, '#xsStrictSeries').checked;
                     c.StrictMovieMatch = $(page, '#xsStrictMovies').checked;
                     c.ProviderInfo = $(page, '#xsProviderInfo').checked;
+                    c.LocalizeTexts = $(page, '#xsLocalizeTexts').checked;
                     c.DetailInfo = $(page, '#xsDetailInfo').checked;
+                    c.FavoriteEpisodes = $(page, '#xsFavoriteEpisodes').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;
