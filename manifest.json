@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.29.0",
+        "changelog": "Ingilizce kalan film, dizi ve bolum aciklamalari artik gercekten Turkceye cevrilir; buyuk kutuphanede gorev suresini liste cikarirken dolduruyordu (19 dakika yerine 7 saniye).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.29.0.zip",
+        "checksum": "3cfc6fd7473d695579a756fe2389392c",
+        "timestamp": "2026-12-12T18:39:12Z"
+      },
+      {
         "version": "1.5.28.0",
         "changelog": "Ingilizce kalan aciklamalari Turkceye ceviren gorev artik taramayi uzatmaz (bir taramada en fazla 10 dakika, kalani sonraki taramada). Favorilerimden yeni bolumler, ayni diziye indirilen bolumleri de sayar.",
         "targetAbi": "12.4.0.0",
