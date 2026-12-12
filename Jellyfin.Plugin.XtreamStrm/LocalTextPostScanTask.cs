@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Jellyfin.Data.Enums;
@@ -6,6 +7,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Querying;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.XtreamStrm;
@@ -20,6 +22,9 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
 {
     /// <summary>Bir taramada en fazla bu kadar TMDb istegi (saniyede en cok 4).</summary>
     private const int MaxRequests = 2500;
+
+    /// <summary>Bir taramada en fazla bu kadar surer; kalan sonraki taramaya kalir (sunucu yorulmasin).</summary>
+    private static readonly TimeSpan MaxTime = TimeSpan.FromMinutes(10);
 
     /// <summary>Cevirisi bulunamayan bu kadar gun sonra yeniden sorulur.</summary>
     private const int RecheckDays = 30;
@@ -63,8 +68,9 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
             return;
         }
 
-        var items = Items(plugin.Configuration, cancellationToken);
-        if (items.Count == 0)
+        var clock = Stopwatch.StartNew();
+        var groups = Groups(plugin.Configuration, cancellationToken);
+        if (groups.Count == 0)
         {
             return;
         }
@@ -75,19 +81,20 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
         using var http = _httpClientFactory.CreateClient();
         http.Timeout = TimeSpan.FromSeconds(15);
         var tmdb = new TmdbTitles(http, _logger);
-        var (asked, titles, episodes, done) = (0, 0, 0, 0);
+        var (asked, titles, episodes, done, waiting) = (0, 0, 0, 0, 0);
 
-        // Film ve dizi tek tek; bolumler sezon sezon (bir istekte sezonun butun bolumleri gelir).
-        var groups = items.Where(i => i is not Episode).Select(i => (Path: PathOf(i), Items: new List<BaseItem> { i }))
-            .Concat(items.OfType<Episode>().GroupBy(PathOf).Select(g => (Path: g.Key, Items: g.Cast<BaseItem>().ToList())))
-            .ToList();
         try
         {
-            foreach (var (path, group) in groups)
+            foreach (var (path, language, group) in groups)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (clock.Elapsed > MaxTime)
+                {
+                    waiting += group.Count;
+                    continue;
+                }
+
                 progress.Report(100.0 * done++ / groups.Count);
-                var language = Language(group[0])!;
                 var key = language + ":" + path;
                 JsonElement? found = null;
                 if (path != null && asked < MaxRequests && !tmdb.Failed && !(checks.TryGetValue(key, out var at) && now - at < RecheckDays * 86400L))
@@ -101,11 +108,14 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
                 }
 
                 var left = false;
-                foreach (var item in group)
+                foreach (var light in group)
                 {
-                    var (text, title) = Find(item, found);
-                    text ??= plots.GetValueOrDefault(item.Path) is { } plot && !IsEnglish(plot) ? plot : null;
-                    if (text == null)
+                    var (text, title) = Find(light, found);
+                    text ??= plots.GetValueOrDefault(light.Path) is { } plot && !IsEnglish(plot) ? plot : null;
+
+                    // Tam hali tek tek yuklemek pahali (binlerce bolumde yarim saat); yalnizca degisecek oge yuklenir.
+                    if (text == null || _libraryManager.GetItemById(light.Id) is not { } item
+                        || item.IsLocked || item.LockedFields.Contains(MetadataField.Overview))
                     {
                         left = true;
                         continue;
@@ -132,13 +142,15 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
             CatalogStore.Save(plugin.TextChecksPath, new TextChecks { Items = checks });
         }
 
-        if (titles + episodes > 0)
+        if (titles + episodes + waiting > 0)
         {
             _logger.LogInformation(
-                "Xtream STRM: Ingilizce kalan {Titles} film/dizi ve {Episodes} bolum aciklamasi kutuphanenin diliyle degistirildi ({Asked} TMDb istegi).",
+                "Xtream STRM: Ingilizce kalan {Titles} film/dizi ve {Episodes} bolum aciklamasi kutuphanenin diliyle degistirildi ({Asked} TMDb istegi, {Seconds} sn); sonraki taramaya kalan: {Waiting}.",
                 titles,
                 episodes,
-                asked);
+                asked,
+                (int)clock.Elapsed.TotalSeconds,
+                waiting);
         }
 
         progress.Report(100);
@@ -151,10 +163,11 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
     }
 
     /// <summary>
-    /// Eklentinin klasorlerindeki, aciklamasi Ingilizce kalmis ogeler. Yuz bini askin bolum olabilir: once yalnizca
-    /// metinlere (bolumlerde dizi dizi) bakilir, degisecek olanlar tam haliyle ayrica alinir.
+    /// Eklentinin klasorlerindeki, aciklamasi Ingilizce kalmis ogeler: film ve dizi tek tek, bolumler sezon sezon
+    /// (bir istekte sezonun butun bolumleri gelir). Yuz bini askin bolum olabilir; ogeler toplu sorguyla, eksik
+    /// alanlarla gelir. Bunlar yalnizca okunur: kaydedilirse eksik alanlar silinir.
     /// </summary>
-    private List<BaseItem> Items(Configuration.PluginConfiguration cfg, CancellationToken ct)
+    private List<(string? Path, string Language, List<BaseItem> Items)> Groups(Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
         var roots = new[] { cfg.MoviesPath, cfg.SeriesPath }.Where(p => !string.IsNullOrWhiteSpace(p))
             .Select(p => p.TrimEnd('/', '\\') + Path.DirectorySeparatorChar).ToArray();
@@ -164,50 +177,48 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
             AncestorIds = parent is { } id ? new[] { id } : Array.Empty<Guid>(),
             Recursive = true,
             IsVirtualItem = false,
-            DtoOptions = new DtoOptions(false) { EnableImages = false, EnableUserData = false }
+            DtoOptions = new DtoOptions(false) { EnableImages = false, EnableUserData = false, Fields = new[] { ItemFields.ProviderIds } }
         }).Where(i => !string.IsNullOrEmpty(i.Path) && Array.Exists(roots, r => i.Path.StartsWith(r, StringComparison.Ordinal)));
 
-        var result = new List<BaseItem>();
-        void Add(IEnumerable<BaseItem> items)
+        var result = new List<(string? Path, string Language, List<BaseItem> Items)>();
+        void AddTitle(BaseItem item, string kind)
         {
-            foreach (var id in items.Where(i => IsEnglish(i.Overview)).Select(i => i.Id).ToList())
+            if (!item.IsLocked && IsEnglish(item.Overview) && Language(item) is { } language)
             {
-                if (_libraryManager.GetItemById(id) is { } item && NeedsLocalText(item)
-                    && !item.IsLocked && !item.LockedFields.Contains(MetadataField.Overview))
-                {
-                    result.Add(item);
-                }
+                result.Add((TmdbId(item) is { } id ? kind + "/" + id : null, language, new List<BaseItem> { item }));
             }
         }
 
-        Add(Query(BaseItemKind.Movie, null));
+        foreach (var movie in Query(BaseItemKind.Movie, null))
+        {
+            AddTitle(movie, "movie");
+        }
+
         var series = Query(BaseItemKind.Series, null).ToList();
-        Add(series);
+        series.ForEach(s => AddTitle(s, "tv"));
         foreach (var s in series)
         {
             ct.ThrowIfCancellationRequested();
-            Add(Query(BaseItemKind.Episode, s.Id));
+            var english = Query(BaseItemKind.Episode, s.Id).Where(e => !e.IsLocked && IsEnglish(e.Overview)).ToList();
+            if (english.Count == 0 || Language(s) is not { } language)
+            {
+                continue;
+            }
+
+            var id = TmdbId(s);
+            result.AddRange(english.GroupBy(e => e.ParentIndexNumber).Select(g => (
+                id != null && g.Key is { } season ? "tv/" + id + "/season/" + season.ToString(CultureInfo.InvariantCulture) : null,
+                language,
+                g.ToList())));
         }
 
         return result;
     }
 
-    /// <summary>Ogenin TMDb adresi; kimligi bilinmiyorsa null.</summary>
-    private static string? PathOf(BaseItem item)
-    {
-        static string? Id(BaseItem? i) =>
-            long.TryParse(i?.GetProviderId(MetadataProvider.Tmdb), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
-                ? id.ToString(CultureInfo.InvariantCulture)
-                : null;
-        return item switch
-        {
-            Episode e => Id(e.Series) is { } series && e.ParentIndexNumber is { } season
-                ? "tv/" + series + "/season/" + season.ToString(CultureInfo.InvariantCulture)
-                : null,
-            Series => Id(item) is { } id ? "tv/" + id : null,
-            _ => Id(item) is { } id ? "movie/" + id : null
-        };
-    }
+    private static string? TmdbId(BaseItem item) =>
+        long.TryParse(item.GetProviderId(MetadataProvider.Tmdb), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
+            ? id.ToString(CultureInfo.InvariantCulture)
+            : null;
 
     /// <summary>TMDb yanitindaki aciklama ve ad; ceviri yoksa null.</summary>
     private static (string? Text, string? Title) Find(BaseItem item, JsonElement? found)
