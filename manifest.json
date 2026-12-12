@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.28.0",
+        "changelog": "Ingilizce kalan aciklamalari Turkceye ceviren gorev artik taramayi uzatmaz (bir taramada en fazla 10 dakika, kalani sonraki taramada). Favorilerimden yeni bolumler, ayni diziye indirilen bolumleri de sayar.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.28.0.zip",
+        "checksum": "72eae02a7d4604ba88723e374f4409fc",
+        "timestamp": "2026-12-12T14:37:21Z"
+      },
+      {
         "version": "1.5.27.0",
         "changelog": "Ana sayfada favori dizilerinizin yeni bolumleri (Favorilerimden yeni bolumler); izlerken listede Son eklenen filmler, Son eklenen diziler ve Yeni bolum gelenler; Ingilizce kalan film, dizi ve bolum aciklamalari taramadan sonra Turkceye cevrilir. Hepsi varsayilan acik, ayarlardan kapatilabilir.",
         "targetAbi": "12.4.0.0",
