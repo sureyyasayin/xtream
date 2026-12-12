@@ -57,6 +57,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LiveRetryGuard { get; set; } = true;
 
     /// <summary>
+    /// Tarayicida canli yayin izlerken kesilirse (saglayici kanali yeniden baslatirsa) hata gosterip
+    /// kapatmak yerine arka planda yeniden baglan (Web/LiveReconnect.js).
+    /// </summary>
+    public bool LiveReconnect { get; set; } = true;
+
+    /// <summary>
     /// Canli kanal saglayicida acilmiyorsa (403 vb.) ayni kanalin yedek ya da baska kalitedeki
     /// surumune gec (TARIH TV UHD -> TARIH TV HD) ve izleyen cihaza mesaj goster.
     /// </summary>

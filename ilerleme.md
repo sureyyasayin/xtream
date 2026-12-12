@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.26.0 | 12.12.2026 | Tarayıcıda kesilen canlı yayına kendiliğinden yeniden bağlanma |
 | 1.5.25.0 | 12.12.2026 | İzlerken listede arama, favoriler, son izlenenler ve bu hafta eklenenler; film/dizi sayfasında ek bilgiler ve serinin filmleri; TMDb'de olmayanlara sağlayıcının bilgisi |
 | 1.5.24.0 | 12.12.2026 | 10 seçilebilir tema (Performans, Dinamik, Görsel Şölen, Sinema…), her cihaz kendi temasını seçer |
 | 1.5.23.0 | 12.12.2026 | İzlerken liste iPhone/iPad ve Android telefon/tablette de |
@@ -37,6 +38,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.26.0 — Kesilen canlı yayına yeniden bağlanma (tarayıcı)
+
+- Sorun: kullanıcı bilgisayarda VIASAT HISTORY UHD izlerken yayın durdu (12.12.2026 10:05 ve 10:20); hemen yeniden açınca da açılmadı. Önceki akşam S SPORT 1 4K (121 sn) ve SHOW TV 4K (141 sn) de aynı şekilde bitmişti.
+- Neden: sağlayıcı kanalı ara sıra baştan başlatıyor (yayın listesinin sıra numarası 0'a dönüyor; o gün en az 3 kez: ~10:06, ~10:20, ~10:26). Görüntü H.264, ses AAC; biçim değişmiyor. Jellyfin web, liste yenilemesinde tek bir 4xx/5xx yanıtta yayını kapatıyor; başlamış yayında hata penceresi de çıkmayabiliyor (siyah ekran). Aynı saatte DISCOVERY CHANNEL UHD 9,5 dk kesintisiz oynadı.
+- Yapılan: `Web/LiveReconnect.js`. Hata Jellyfin'e ulaşmadan karşılanır, tampon oynarken yeniden bağlanılır; kanal baştan başlamışsa tampon bitince yeni liste yüklenir. 90 sn'de gelmezse hata penceresi gösterilir.
+- Yeni ayar: **Tarayıcıda izlerken yayın kesilirse kendiliğinden yeniden bağlan** (`LiveReconnect`, varsayılan açık).
+- Test: boş Jellyfin + istendiğinde kesilen sahte HLS kanalı, Chrome: 15 sn'lik çökme ve sıfırdan başlama (20. sn'de kendiliğinden döndü), tek 403 ve belirteç değişimi (görüntü hiç durmadı), bozuk parça ve hatasız sıfırlanma (~1 sn), duraklatılmışken kesilme, bağlanırken kanal değiştirme ve geri çıkma, kapalı kanalı açma (25 sn), hiç dönmeyen kanal (90 sn sonra hata penceresi).
 
 ## 1.5.25.0 — Listede arama ve favoriler; zengin film/dizi sayfası; sağlayıcının bilgileri
 
@@ -320,6 +329,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
 - 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek. "Bu hafta eklenenler" 13.12.2026 04:00 senkronizasyonundan sonra dolar.
+- Yeniden bağlanma (1.5.26.0) gerçek bir sağlayıcı kesintisinde henüz görülmedi; tarayıcı konsolunda `[Xtream] canli yayin …` satırları yazar. iPhone ve LG TV'de kanal yeniden başlarsa ne olduğu bilinmiyor; şikâyet gelirse bakılacak.
 - Film künyeleri (1.5.25.0): birkaç gece sonra günlükte "kalan: 0" görülmeli; özetsiz film sayısı yeniden sayılacak.
 - Sağlayıcı adresi değişirse Jellyfin kanallara yeni kimlik verir; kanal favorileri ve son izlenenler o zaman sıfırlanır.
 - Android uygulamasının kendi oynatıcısına geçiş (web oynatıcının açamadığı canlı kanal, 1.5.23.0) gerçek cihazda henüz görülmedi; yalnızca taklit ortamda denendi.
