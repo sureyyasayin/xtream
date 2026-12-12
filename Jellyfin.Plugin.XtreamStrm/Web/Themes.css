@@ -531,6 +531,8 @@ html[data-xs] .xsl-active .xsl-sel { background: var(--xs-a); color: var(--xs-on
 html[data-xs] .xsl-here .xsl-name,
 html[data-xs] .xsl-now { color: var(--xs-a-light); }
 html[data-xs] .xsl-bar div { background: var(--xs-a); }
+html[data-xs] .xsl-input:focus { box-shadow: 0 0 0 .14em var(--xs-a); }
+html[data-xs] .xsl-active .xsl-sel .xsl-fav { color: var(--xs-on); }
 html[data-xs] .xsl-active .xsl-sel .xsl-now,
 html[data-xs] .xsl-active .xsl-sel.xsl-here .xsl-name { color: var(--xs-on); }
 html[data-xs] .xsl-active .xsl-sel .xsl-bar div { background: var(--xs-on); }

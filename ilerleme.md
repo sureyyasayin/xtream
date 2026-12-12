@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.25.0 | 12.12.2026 | İzlerken listede arama, favoriler, son izlenenler ve bu hafta eklenenler; film/dizi sayfasında ek bilgiler ve serinin filmleri; TMDb'de olmayanlara sağlayıcının bilgisi |
 | 1.5.24.0 | 12.12.2026 | 10 seçilebilir tema (Performans, Dinamik, Görsel Şölen, Sinema…), her cihaz kendi temasını seçer |
 | 1.5.23.0 | 12.12.2026 | İzlerken liste iPhone/iPad ve Android telefon/tablette de |
 | 1.5.22.0 | 12.12.2026 | İzlerken liste bilgisayardaki tarayıcıda da (fareyle sol kenar düğmesi ya da S tuşu) |
@@ -36,6 +37,34 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.25.0 — Listede arama ve favoriler; zengin film/dizi sayfası; sağlayıcının bilgileri
+
+### Film ve dizi sayfası
+
+- İstek: Seerr'in film sayfasında olup Jellyfin'de olmayanların eklenmesi.
+- Yapılan: `Web/Details.js` + `Api/DetailsController.cs` + `TmdbDetails.cs`. Türler'in altına: TMDb puanı ve oy sayısı, durum, vizyon / dijital / disk tarihi, süre (Jellyfin bilmiyorsa), orijinal dil, yapım ülkesi, bütçe, hasılat, yapımcı, kurgu, müzik, görüntü yönetmeni, uyarlandığı eser; dizide ilk yayın, sonraki ve son bölüm, toplam sezon/bölüm, kanal, yaratan; Türkiye'de yayınlandığı yerler (JustWatch); bilgisayar ve telefonda Letterboxd / Serializd bağlantısı. "Benzerleri"nin üstüne serinin filmleri (kütüphanede olmayan soluk, çıkmamış olan "Yakında").
+- "Öneriler" satırı yapıldı ve geri çıkarıldı: Jellyfin 12'nin "Benzerleri" satırı zaten TMDb önerilerini gösteriyor, listeler aynıydı. Rotten Tomatoes puanı eklenmedi (resmî bir kaynağı yok; OMDb puanı Jellyfin'de zaten var).
+- Yeni ayar: **Ek bilgiler ve serinin filmleri** (`DetailInfo`, varsayılan açık). Bilgiler TMDb'den, Jellyfin'in anahtarıyla; sağlayıcıya istek yok.
+- Test: yalıtılmış kopyada bilgisayar, TV (ok tuşları, OK, Geri) ve 390 piksel telefon görünümü; film ve dizi.
+
+### Sağlayıcının verdiği bilgiler
+
+- İstek: sağlayıcının verip Jellyfin'de eksik olan bütün bilgilerin kullanılması.
+- Durum (12.12.2026 sayımı): 12.285 filmin 1.043'ünde, 2.792 dizinin 379'unda TMDb kaydı yok; bunların neredeyse hiçbirinde özet, tür, oyuncu yoktu. TMDb'si olanların 99 filminde özet, 73'ünde afiş eksik.
+- Yapılan: dizilerde `get_series` listesindeki her alan (ek istek yok), filmlerde `get_vod_info` (yalnızca bilgisi olmayan filmler, film başına bir kez, gecede en fazla 400, `vod-info.json`). Özet, tür, oyuncu, yönetmen, ülke, tarih, fragman, süre, puan, afiş, arka plan yalnızca **boş** alanlara yazılır (`ProviderInfoPostScanTask`, kütüphane taramasından sonra). Künyedeki TMDb kimliği eşleşme denetimine verilir; "120" gibi yalnızca rakamdan oluşan adlar kimlik + ad + yıl birebir tutarsa eşleşir.
+- İlk senkronizasyonda künye istenmez (kütüphane beklemeden dolsun). Bu sunucudaki ~1.600 film 4 gecede tamamlanır.
+- Yeni ayar: **TMDb'de bilgisi olmayan film ve dizilerde sağlayıcının verdiği … kullan** (`ProviderInfo`, varsayılan açık).
+- Yakalanan: Jellyfin 12 kilitli öğenin nfo'sunu sonradan değişse de yeniden okumuyor (tam yenilemede bile); alanlar bu yüzden doğrudan yazılıyor.
+- Test: sıfırdan kurulan boş Jellyfin + sahte sağlayıcı, art arda 3 senkronizasyon (yalnızca hesap ve kategoriler girilerek).
+
+### Listede arama, favoriler, son izlenenler, bu hafta eklenenler
+
+- İstek: 856 kanal ve binlerce film arasında kategori aramadan istenene ulaşmak.
+- Yapılan: listenin kategori sütununun tepesinde sabit duran Ara, Favoriler, Son izlenenler; film ve dizide ayrıca Bu hafta eklenenler / Bu hafta yeni bölüm gelenler. Favori kalple, OK basılı tutularak ya da Yeşil tuşla eklenir; Jellyfin hesabına yazılır. Favori kanal varsa liste Favoriler ile açılır.
+- "Bu hafta eklenenler" sağlayıcının kendi tarihinden (`added`, `last_modified`); zaten çekilen listelerde geliyor, ek istek yok. Jellyfin'in eklenme tarihi kullanılmadı: ad düzeltmeleri klasörleri yeniden oluşturduğu için yüzlerce eski film "yeni" görünüyordu.
+- Yeni ayar yok (İzlerken liste ayarına bağlı, varsayılan açık).
+- Test (yayından önce): yalıtılmış Jellyfin kopyası + sahte sağlayıcı. TV görünümü (tuşlar, OK basılı, Yeşil, arama, Geri), bilgisayar (fare, yazarken Jellyfin kısayollarının çalışmaması, Enter), telefon (dik ve yatay). Yakalanıp düzeltilen: telefonda arama sonucu gelirken kalbe basınca filmin açılması. İlk film denemesi yanlışlıkla gerçek sağlayıcıdan birkaç saniye açıldı (kopyadaki `.strm` adresleri çevrilmemişti); CLAUDE.md'ye kural yazıldı.
 
 ## 1.5.24.0 — Seçilebilir temalar
 
@@ -289,6 +318,9 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
+- Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
+- Film künyeleri (1.5.25.0): birkaç gece sonra günlükte "kalan: 0" görülmeli; özetsiz film sayısı yeniden sayılacak.
+- Sağlayıcı adresi değişirse Jellyfin kanallara yeni kimlik verir; kanal favorileri ve son izlenenler o zaman sıfırlanır.
 - Android uygulamasının kendi oynatıcısına geçiş (web oynatıcının açamadığı canlı kanal, 1.5.23.0) gerçek cihazda henüz görülmedi; yalnızca taklit ortamda denendi.
 - Android uygulamasının kendi oynatıcısında film/dizi (`.strm`) aynı adres denetimi yüzünden sunucu üzerinden oynuyor olabilir; denenip gerekirse canlıdaki yönlendirme oraya da uygulanacak.
 - LG TV'de canlı TV doğrudan oynatma (`.ts`) çalışıyor (11.12.2026 kullanıcı TV'de UHD/4K kanallar arasında gezdi; günlükte `MPEG-TS`). 1.5.17.0'da kanal TV'de 3 dakikadan uzun kesintisiz oynadı. Yedek kanal mesajı TV'de henüz görülmedi (denenen sırada reddedilen kanal yoktu) (ör. VIASAT HISTORY UHD açılınca "yerine VIASAT HISTORY 4K açıldı").

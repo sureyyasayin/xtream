@@ -465,7 +465,7 @@
             EnableImages: true,
             EnableImageTypes: 'Primary',
             ImageTypeLimit: 1,
-            EnableUserData: false,
+            EnableUserData: true,
             AddCurrentProgram: false
         }).then(function (r) {
             var items = ((r && r.Items) || []).slice();
@@ -541,6 +541,8 @@
             document.body.appendChild(overlay);
         }
 
+        overlay.style.fontSize = oneColumn() ? '1.25em' : '2.4em';
+        overlay.style.maxWidth = oneColumn() ? '80%' : '60%';
         overlay.textContent = '';
         if (sub) {
             var small = document.createElement('div');
@@ -578,6 +580,7 @@
             previousId = cur >= 0 ? channels[cur].Id : s.itemId;
             s.itemId = ch.Id;
             s.number = NaN;
+            markWatched(ch);
             var a = api();
             a.ajax({
                 type: 'POST',
@@ -800,10 +803,15 @@
      *   series    Xtream kategorileri -> diziler (diziye basinca bolumleri gelir)
      *   episodes  sezonlar -> bolumler
      *
+     * Kategorilerin ustunde ozel gruplar (g.special) vardir: find (arama), fav (Jellyfin'deki favoriler),
+     * recent (son izlenenler), new (bu hafta eklenenler; yalnizca film ve dizi). Film ve dizide bunlari
+     * sunucu verir (WatchListController), kanallarda burada hesaplanir.
+     *
      * Acma   : canli yayinda Sol ok, film ve dizide Yukari ok (alt cubuk gizliyken); hepsinde Sari
      *          tus ya da isaretciyle sol kenardaki dugme. Sol ok filmde geri sardigi icin ona kalir.
      *          Bilgisayarda S tusu (oklar orada ses ve sarma), canli yayinda Sol ok da acar.
      * Gezinme: oklar; CH+ / CH- sayfa sayfa; Kirmizi / Mavi onceki / sonraki grup
+     * Favori : satirdaki kalp; kumandada OK'i basili tutma ya da Yesil tus
      * Kapama : Geri, Sari tus, bos alana tiklama; dokunulmazsa LIST_IDLE sonra kendisi
      *
      * TV'de (LG webOS ya da Jellyfin'in TV gorunumu), bilgisayar tarayicisinda, telefon ve
@@ -812,6 +820,9 @@
      * Butun bilgiler Jellyfin'den gelir, saglayiciya istek gitmez. Yalnizca gorunen satirlar cizilir.
      * ---------------------------------------------------------------------------------------- */
     var LIST_IDLE = 30000;
+    var FIND_IDLE = 120000;
+    var OK_HOLD = 600;
+    var RECENT_COUNT = 20;
     var GUIDE_CACHE_MS = 3 * 60 * 1000;
 
     var list = null;
@@ -819,8 +830,17 @@
     var listColumn = 'cats';
     var listRequest = 0;
     var listGroups = [];
-    // Film/dizi listesinde en son secim yapilan kategori: ayni film birkac kategoride olabilir.
-    var listLastKey = {};
+    // Turune gore en son secim: { key: grup, id: oge }. Oge hala izleniyorsa liste ayni grupta acilir.
+    var listLast = {};
+    // Turune gore arama grubu; yazilan ve bulunanlar liste kapaninca da durur.
+    var listFind = {};
+    var findRequest = 0;
+    var findTimer = null;
+    // OK basili tutulunca favori; birakma olayi gelmeyen kumandada OK hemen acar.
+    var okTimer = null;
+    var okItem = null;
+    var okUpSeen = false;
+    var listReturnFocus = null;
     var listIdleTimer = null;
     var listFillTimer = null;
     var listGuideTimer = null;
@@ -856,6 +876,8 @@
         '.xsl-jump{transition:none}',
         '.xsl-row{position:absolute;left:1.2vh;right:1.2vh;display:flex;align-items:center;',
         'border-radius:.9vh;padding:0 1.8vh}',
+        '.xsl-pins{flex:none;margin-bottom:1vh;padding-bottom:.6vh;border-bottom:.15vh solid rgba(255,255,255,.14)}',
+        '.xsl-pins .xsl-row{position:relative;margin-bottom:.4vh;right:auto;margin-right:2.4vh}',
         '.xsl-cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.xsl-name{flex:1 1 0;min-width:0}',
         '.xsl-count{flex:none;margin-left:1.4vh;font-size:2vh;opacity:.55}',
@@ -891,6 +913,21 @@
         'padding:2.4vh 2.2vh;border-radius:0 1.2vh 1.2vh 0;background:rgba(10,12,16,.9);color:#fff;',
         'font-size:2.5vh;font-weight:600;cursor:pointer;transition:transform .2s ease-out}',
         '.xsl-edge.xsl-edge-on{transform:translate(0,-50%)}',
+        '.xsl-icon{flex:none;width:2.8vh;height:2.8vh;margin-right:1.4vh;display:flex}',
+        '.xsl svg{display:block;width:100%;height:100%;fill:currentColor}',
+        '.xsl svg .xsl-stroke{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+        '.xsl-fav{flex:none;width:6vh;height:6vh;margin:0 -1vh 0 .6vh;padding:1.5vh;opacity:0}',
+        '.xsl-sel .xsl-fav{opacity:.7}',
+        '.xsl-fav.xsl-fav-on{opacity:1;color:#ff5a7a}',
+        '.xsl-active .xsl-sel .xsl-fav-on{color:#fff}',
+        '.xsl svg .xsl-heart{fill:none;stroke:currentColor;stroke-width:2}',
+        '.xsl-fav-on svg .xsl-heart{fill:currentColor}',
+        '.xsl-input{display:none;flex:1 1 0;min-width:0;height:6vh;margin:0;padding:0 2vh;border:0;border-radius:.9vh;',
+        'background:rgba(255,255,255,.13);color:#fff;font:inherit;font-size:2.7vh;outline:none;',
+        '-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text}',
+        '.xsl-input:focus{background:rgba(255,255,255,.2);box-shadow:0 0 0 .35vh #00a4dc}',
+        '.xsl-finding .xsl-input{display:block}',
+        '.xsl-finding .xsl-title,.xsl-finding .xsl-clock{display:none}',
         '.xsl-scroll,.xsl-btn{display:none}'
     ].join('');
 
@@ -898,6 +935,8 @@
     var DESK_CSS = [
         '.xsl,.xsl .xsl-panel *{cursor:default!important}',
         '.xsl .xsl-row,.xsl .xsl-row *,.xsl-edge{cursor:pointer!important}',
+        '.xsl .xsl-panel .xsl-input{cursor:text!important}',
+        '.xsl-fav:hover{opacity:1}',
         '.xsl-cats .xsl-row:not(.xsl-sel):hover{background:rgba(255,255,255,.07)}',
         '.xsl-view .xsl-row{right:2.4vh}',
         '.xsl-scroll{display:block;position:absolute;top:0;right:0;bottom:0;width:2vh;opacity:.45}',
@@ -917,6 +956,7 @@
         '.xsl-foot{display:none}',
         '.xsl-btn{display:flex;flex:none;align-items:center;justify-content:center;width:7vh;height:7vh;font-size:3.2vh}',
         '.xsl-back,.xsl-cats .xsl-btn{display:none}',
+        '.xsl-fav{width:7vh;height:7vh;padding:1.9vh;opacity:.5}',
         '.xsl-one .xsl-panel{width:100%}',
         '.xsl-one .xsl-col{position:absolute;top:0;bottom:0;left:0;right:0;width:100%;visibility:hidden;',
         'padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}',
@@ -999,11 +1039,13 @@
 
     /**
      * Tek sutunluk liste. Binlerce satirda da TV yavaslamasin diye yalnizca gorunen satirlar
-     * (ve birkac komsusu) sayfada durur.
+     * (ve birkac komsusu) sayfada durur. pins: ozel gruplarin kaymadan durdugu ust bolum (kategorilerde).
      */
-    function makeColumn(view) {
+    function makeColumn(view, pins) {
         var track = el('xsl-track', view);
         var rows = {};
+        var pinned = [];
+        var pin = 0;
         var empty = el('xsl-empty', view);
         var bar = el('xsl-scroll', view);
         var thumb = el('', bar);
@@ -1014,14 +1056,39 @@
         }
 
         function maxTop() {
-            return Math.max(0, c.items.length * rowHeight() - view.clientHeight);
+            return Math.max(0, (c.items.length - pin) * rowHeight() - view.clientHeight);
+        }
+
+        function drawPins() {
+            if (!pins) {
+                return;
+            }
+            pin = 0;
+            while (pin < c.items.length && c.items[pin].special) {
+                pin++;
+            }
+            // Alcak ekranda (yatay telefon) kategorilere yer kalmaz: hepsi birlikte kayar.
+            if (pin * rowHeight() > pins.parentNode.clientHeight * .42) {
+                pin = 0;
+            }
+            pins.textContent = '';
+            pins.style.display = pin ? '' : 'none';
+            pinned = c.items.slice(0, pin).map(function (item) {
+                var row = el('xsl-row', pins);
+                row.style.height = (rowHeight() - Math.round(rowHeight() * .06)) + 'px';
+                c.fill(row, item);
+                return row;
+            });
         }
 
         function paint(jump, fromScroll) {
             var h = rowHeight();
             c.top = Math.max(0, Math.min(maxTop(), c.top));
-            var first = Math.max(0, Math.floor(c.top / h) - 3);
-            var last = Math.min(c.items.length - 1, Math.ceil((c.top + view.clientHeight) / h) + 3);
+            var first = pin + Math.max(0, Math.floor(c.top / h) - 3);
+            var last = Math.min(c.items.length - 1, pin + Math.ceil((c.top + view.clientHeight) / h) + 3);
+            pinned.forEach(function (row, i) {
+                row.classList.toggle('xsl-sel', i === c.focus);
+            });
             Object.keys(rows).forEach(function (k) {
                 if (k < first || k > last) {
                     track.removeChild(rows[k]);
@@ -1031,7 +1098,7 @@
             for (var i = first; i <= last; i++) {
                 if (!rows[i]) {
                     rows[i] = el('xsl-row', track);
-                    rows[i].style.top = (i * h) + 'px';
+                    rows[i].style.top = ((i - pin) * h) + 'px';
                     rows[i].style.height = (h - Math.round(h * .06)) + 'px';
                     c.fill(rows[i], c.items[i]);
                 }
@@ -1041,7 +1108,7 @@
             if (touchLayout()) {
                 // Parmakla kaydirma tarayicinindir: iz tam boyda durur, yalnizca konum esitlenir.
                 track.style.transform = '';
-                track.style.height = (c.items.length * h) + 'px';
+                track.style.height = ((c.items.length - pin) * h) + 'px';
                 if (!fromScroll && Math.abs(view.scrollTop - c.top) > 1) {
                     view.scrollTop = c.top;
                 }
@@ -1065,7 +1132,7 @@
         });
 
         function thumbSize() {
-            var all = c.items.length * rowHeight();
+            var all = (c.items.length - pin) * rowHeight();
             return all ? Math.max(36, Math.min(view.clientHeight, view.clientHeight * view.clientHeight / all)) : 0;
         }
 
@@ -1103,8 +1170,9 @@
             rows = {};
             c.items = items;
             c.focus = Math.max(0, Math.min(items.length - 1, focus || 0));
+            drawPins();
             // Secili satir ortaya yakin dursun: ustundeki ve altindaki kanallar da gorunsun.
-            c.top = c.focus * rowHeight() - (view.clientHeight - rowHeight()) / 2;
+            c.top = (c.focus - pin) * rowHeight() - (view.clientHeight - rowHeight()) / 2;
             paint(true);
         };
 
@@ -1112,8 +1180,10 @@
             var h = rowHeight();
             var far = Math.abs(to - c.focus) > 12;
             c.focus = to;
-            c.top = Math.min(c.top, Math.max(0, (to - 1) * h));
-            c.top = Math.max(c.top, (to + 2) * h - view.clientHeight);
+            if (to >= pin) {
+                c.top = Math.min(c.top, Math.max(0, (to - pin - 1) * h));
+                c.top = Math.max(c.top, (to - pin + 2) * h - view.clientHeight);
+            }
             paint(far);
         };
 
@@ -1132,15 +1202,26 @@
         c.redraw = function () {
             track.textContent = '';
             rows = {};
+            drawPins();
             paint(true);
         };
 
         c.refill = function () {
+            pinned.forEach(function (row, i) {
+                row.textContent = '';
+                c.fill(row, c.items[i]);
+            });
             Object.keys(rows).forEach(function (k) {
                 rows[k].textContent = '';
                 rows[k].classList.remove('xsl-here');
                 c.fill(rows[k], c.items[k]);
             });
+        };
+
+        /** Satirin kalbine mi basildi. Olay ogesine bakilmaz: satir basma sirasinda yeniden cizilmis olabilir. */
+        c.onHeart = function (i, clientX) {
+            var heart = rows[i] && rows[i].querySelector('.xsl-fav');
+            return !!heart && clientX >= heart.getBoundingClientRect().left;
         };
 
         c.page = function () {
@@ -1149,7 +1230,11 @@
 
         c.at = function (clientY) {
             var y = clientY - view.getBoundingClientRect().top;
-            var i = y < 0 || y >= view.clientHeight ? -1 : Math.floor((y + c.top) / rowHeight());
+            if (y < 0 && pin) {
+                var p = Math.floor((clientY - pinned[0].getBoundingClientRect().top) / rowHeight());
+                return p >= 0 && p < pin ? p : -1;
+            }
+            var i = y < 0 || y >= view.clientHeight ? -1 : pin + Math.floor((y + c.top) / rowHeight());
             return i >= 0 && i < c.items.length ? i : -1;
         };
 
@@ -1159,9 +1244,9 @@
     /** Kanallari Xtream kategorilerine ayirir; numara araligi disinda kalanlar "Diger" altinda. */
     function buildGroups(all) {
         var groups = categories.map(function (c) {
-            return { name: c.Name, items: [], guideAt: 0 };
+            return { name: c.Name, key: 'c:' + c.Name, items: [], guideAt: 0 };
         });
-        var rest = { name: groups.length ? 'Diğer' : 'Tüm kanallar', items: [], guideAt: 0 };
+        var rest = { name: groups.length ? 'Diğer' : 'Tüm kanallar', key: 'c:', items: [], guideAt: 0 };
         all.forEach(function (ch) {
             var i = categoryIndex(channelNumber(ch));
             (i >= 0 ? groups[i] : rest).items.push(ch);
@@ -1170,20 +1255,198 @@
         return groups.filter(function (g) { return g.items.length; });
     }
 
+    var ICONS = {
+        find: '<path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>',
+        fav: '<path d="M12 20.5l-1.3-1.2C6 15.1 3 12.3 3 8.9A4.9 4.9 0 0 1 7.9 4c1.6 0 3.1.7 4.1 1.9A5.4 5.4 0 0 1 16.1 4 4.9 4.9 0 0 1 21 8.9c0 3.4-3 6.2-7.7 10.4z"/>',
+        recent: '<circle class="xsl-stroke" cx="12" cy="12" r="8.5"/><path class="xsl-stroke" d="M12 7.5V12l3 2"/>',
+        'new': '<path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1L2.5 12l7.1-2.4z"/>'
+    };
+
+    function icon(parent, cls, name) {
+        var d = el(cls, parent);
+        d.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
+        return d;
+    }
+
+    /** Favori bilgisi kanalda Jellyfin'in UserData'sinda, film ve dizide WatchList yanitinda (Fav). */
+    function isFavorite(v) {
+        return !!(v.UserData ? v.UserData.IsFavorite : v.Fav);
+    }
+
+    function setFavorite(v, on) {
+        if (v.UserData) {
+            v.UserData.IsFavorite = on;
+        } else {
+            v.Fav = on;
+        }
+    }
+
+    function fillHeart(row, v) {
+        var on = isFavorite(v);
+        var d = icon(row, 'xsl-fav' + (on ? ' xsl-fav-on' : ''), 'fav');
+        d.firstChild.firstChild.setAttribute('class', 'xsl-heart');
+        d.setAttribute('role', 'button');
+        d.setAttribute('aria-label', on ? 'Favorilerden çıkar' : 'Favorilere ekle');
+    }
+
+    /** Favoriye ekler / cikarir (Jellyfin hesabina yazilir; butun cihazlarda gorunur). */
+    function toggleFavorite(v) {
+        if (!v || !MODES[list.mode].fav) {
+            return;
+        }
+
+        var on = !isFavorite(v);
+        var a = api();
+        applyFavorite(v, on);
+        showText((on ? 'Favorilere eklendi: ' : 'Favorilerden çıkarıldı: ') + (v.Name || ''));
+        a.updateFavoriteStatus(a.getCurrentUserId(), v.Id, on).then(null, function () {
+            applyFavorite(v, !on);
+            showText('Favori kaydedilemedi');
+        });
+    }
+
+    function applyFavorite(v, on) {
+        setFavorite(v, on);
+        list.cats.items.forEach(function (g) {
+            // Ayni film baska bir grupta ayri bir kayittir.
+            (g.items || []).forEach(function (x) {
+                if (x.Id === v.Id) {
+                    setFavorite(x, on);
+                }
+            });
+            if (g.special !== 'fav') {
+                return;
+            }
+            if (!g.items) {
+                g.count = Math.max(0, g.count + (on ? 1 : -1));
+            } else if (g !== list.group) {
+                // Favoriler acikken cikarilan oge yerinde kalir: yanlislikla basildiysa geri alinabilsin.
+                g.items = g.items.filter(function (x) { return x.Id !== v.Id; }).concat(on ? [v] : []);
+                if (list.mode === 'live') {
+                    g.items.sort(compareChannels);
+                }
+            }
+        });
+        list.cats.refill();
+        list.chans.refill();
+    }
+
+    function markWatched(ch) {
+        if (ch && ch.UserData) {
+            ch.UserData.LastPlayedDate = new Date().toISOString();
+        }
+    }
+
+    /** Arama metni: buyuk/kucuk harf, Turkce harf ve aksan farki olmadan. */
+    function fold(text) {
+        return String(text || '').replace(/[İIı]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function findChannels(all, text) {
+        var words = fold(text).split(/\s+/).filter(Boolean);
+        var joined = words.join(' ');
+        var tight = words.join('');
+        var found = [];
+        all.forEach(function (ch, i) {
+            var name = fold(ch.Name);
+            var number = String(ch.ChannelNumber || '');
+            var score = number === joined ? 0
+                : name.indexOf(joined) === 0 ? 1
+                    : /^\d+$/.test(joined) && number.indexOf(joined) === 0 ? 2
+                        : words.every(function (w) { return name.indexOf(w) >= 0; }) || name.replace(/\s+/g, '').indexOf(tight) >= 0 ? 3 : -1;
+            if (score >= 0) {
+                found.push({ score: score, i: i, ch: ch });
+            }
+        });
+        found.sort(function (x, y) { return x.score - y.score || x.i - y.i; });
+        return found.slice(0, 100).map(function (f) { return f.ch; });
+    }
+
+    function findGroup(kind) {
+        if (!listFind[kind]) {
+            listFind[kind] = { name: 'Ara', special: 'find', key: 'find', kind: kind, text: '', items: [], guideAt: 0 };
+        }
+        return listFind[kind];
+    }
+
+    /** Yazilani arar: kanallar eldeki listeden, film ve dizi sunucudan (kutuphaneden). */
+    function runFind(g) {
+        var request = ++findRequest;
+        var text = g.text.trim();
+        var done = function (items, failed) {
+            if (request !== findRequest) {
+                return;
+            }
+            g.items = items;
+            g.failed = failed === true;
+            g.busy = false;
+            g.guideAt = 0;
+            if (listOpen && list.group === g) {
+                showGroup(g);
+                if (g.enter && listColumn === 'find') {
+                    setColumn('chans');
+                }
+            }
+            g.enter = false;
+        };
+
+        clearTimeout(findTimer);
+        g.enter = false;
+        g.busy = text.length >= (g.kind === 'live' ? 1 : 2);
+        if (!g.busy) {
+            done([]);
+            return;
+        }
+
+        findTimer = setTimeout(function () {
+            if (g.kind === 'live') {
+                done(findChannels(channels || [], text));
+                return;
+            }
+            getJson('XtreamStrm/WatchList/' + g.kind + '/find', { q: text }).then(function (r) {
+                done(Array.isArray(r) ? r : []);
+            }, function () {
+                done([], true);
+            });
+        }, g.kind === 'live' ? 120 : 350);
+    }
+
+    function emptyText(g) {
+        if (g.special === 'find') {
+            return g.busy ? 'Aranıyor…' : g.failed ? 'Arama yapılamadı.' : g.text.trim() ? 'Sonuç yok.'
+                : g.kind === 'live' ? 'Kanal adı ya da numarası yazın.' : g.kind === 'series' ? 'Dizi adı yazın.' : 'Film adı yazın.';
+        }
+        if (g.failed) {
+            return 'Liste alınamadı.';
+        }
+        if (g.special !== 'fav') {
+            return 'Liste boş.';
+        }
+        var what = list.mode === 'live' ? 'kanal' : list.mode === 'series' ? 'dizi' : 'film';
+        return 'Henüz favori yok. Eklemek için bir ' + what + (tvLayout()
+            ? ' seçiliyken OK tuşunu basılı tutun ya da Yeşil tuşa basın.' : (what === 'film' ? 'in' : what === 'dizi' ? 'nin' : 'ın') + ' yanındaki kalbe basın.');
+    }
+
     function playingId() {
         var i = channels ? currentIndex(channels) : -1;
         return i >= 0 ? channels[i].Id : null;
     }
 
     function fillGroup(row, g) {
+        if (g.special) {
+            icon(row, 'xsl-icon', g.special);
+        }
         el('xsl-name xsl-two', row, g.name);
         if (g.up) {
             row.classList.add('xsl-up');
             return;
         }
+        if (g.special === 'find' || (!g.items && typeof g.count !== 'number')) {
+            return;
+        }
 
-        el('xsl-count', row, String(g.items ? g.items.length : g.count));
-        if (g.here || (g.items && indexOfChannel(g.items, list.playing) >= 0)) {
+        el('xsl-count', row, String(!g.items ? g.count : g.special === 'fav' ? g.items.filter(isFavorite).length : g.items.length));
+        if (!g.special && (g.here || (g.items && indexOfChannel(g.items, list.playing) >= 0))) {
             row.classList.add('xsl-here');
         }
     }
@@ -1242,6 +1505,7 @@
         el('xsl-name xsl-two', text, v.Name || '');
         el('xsl-info xsl-cut', text, [v.Year, duration(v.Ticks), v.Rating ? '★ ' + v.Rating.toFixed(1) : ''].filter(Boolean).join('  ·  '));
         fillWatched(row, text, v);
+        fillHeart(row, v);
     }
 
     function fillEpisode(row, v) {
@@ -1286,6 +1550,7 @@
             row.classList.add('xsl-here');
             el('xsl-now', row, 'İzleniyor');
         }
+        fillHeart(row, ch);
     }
 
     /** Gruptaki kanallarda su an oynayan programlar (Jellyfin'in rehberinden). */
@@ -1320,15 +1585,15 @@
     var MODES = {
         live: {
             title: 'Kategoriler', edge: 'Kanallar ›', rowVh: 10, fill: fillChannel, pick: pickChannel,
-            shown: loadGuide, ok: 'OK: kanalı aç', left: 'Sol: kategoriler', show: 'OK: kanalları göster'
+            shown: loadGuide, fav: true, ok: 'OK: aç', left: 'Sol: kategoriler', show: 'OK: kanalları göster'
         },
         movies: {
             title: 'Film kategorileri', edge: 'Filmler ›', rowVh: 15, fill: fillTitle, pick: pickVideo,
-            ok: 'OK: filmi aç', left: 'Sol: kategoriler', show: 'OK: filmleri göster'
+            fav: true, ok: 'OK: aç', left: 'Sol: kategoriler', show: 'OK: filmleri göster'
         },
         series: {
             title: 'Dizi kategorileri', edge: 'Diziler ›', rowVh: 15, fill: fillTitle, pick: pickSeries,
-            ok: 'OK: bölümleri göster', left: 'Sol: kategoriler', show: 'OK: dizileri göster'
+            fav: true, ok: 'OK: bölümler', left: 'Sol: kategoriler', show: 'OK: dizileri göster'
         },
         episodes: {
             title: 'Sezonlar', edge: 'Bölümler ›', rowVh: 11.5, fill: fillEpisode, pick: pickVideo,
@@ -1346,7 +1611,15 @@
     }
 
     function showGroup(g) {
+        var find = !!g && g.special === 'find';
         list.group = g;
+        list.head.classList.toggle('xsl-finding', find);
+        if (find && list.input.value !== g.text) {
+            list.input.value = g.text;
+        }
+        if (find) {
+            list.input.placeholder = g.kind === 'live' ? 'Kanal ara' : g.kind === 'series' ? 'Dizi ara' : 'Film ara';
+        }
         list.chanTitle.textContent = !g || g.up ? '' : g.name;
         clearTimeout(listGuideTimer);
         if (!g || g.up) {
@@ -1364,7 +1637,7 @@
             return;
         }
 
-        list.chans.set(g.items, indexOfChannel(g.items, list.target || list.playing), g.failed ? 'Liste alınamadı.' : 'Liste boş.');
+        list.chans.set(g.items, indexOfChannel(g.items, list.target || list.playing), emptyText(g));
         var shown = MODES[list.mode].shown;
         if (shown) {
             // Kategoriler arasinda hizla gezerken her biri icin rehber sorulmasin.
@@ -1377,6 +1650,9 @@
         if (!g.loading) {
             g.loading = getJson('XtreamStrm/WatchList/' + g.kind + '/' + g.key).then(function (r) {
                 g.items = Array.isArray(r) ? r : [];
+                if (g.special && listOpen) {
+                    list.cats.refill();
+                }
             }, function () {
                 g.items = [];
                 g.failed = true;
@@ -1391,7 +1667,33 @@
         list.chansEl.classList.toggle('xsl-active', name === 'chans');
     }
 
+    /** Kategoriden iceri girer: aramada yazi alanina, digerlerinde ogelere. */
+    function enterGroup() {
+        var g = list.cats.items[list.cats.focus];
+        setColumn(g && g.special === 'find' ? 'find' : 'chans');
+    }
+
+    function leaveInput() {
+        if (document.activeElement === list.input) {
+            list.input.blur();
+        }
+    }
+
     function setColumn(name) {
+        if (name === 'find') {
+            var f = list.cats.items[list.cats.focus];
+            clearTimeout(listFillTimer);
+            if (list.group !== f) {
+                showGroup(f);
+            }
+            listColumn = 'find';
+            markColumn(oneColumn() ? 'chans' : '');
+            list.input.focus();
+            list.foot.textContent = tvLayout() ? 'Aşağı: sonuçlar  ·  Geri: kategoriler' : 'Enter ya da aşağı ok: sonuçlar  ·  Esc: kapat';
+            touchList();
+            return;
+        }
+
         // Secimi bekleyen kategori varsa ogelerine gecmeden once yuklensin.
         if (name === 'chans') {
             var g = list.cats.items[list.cats.focus];
@@ -1424,12 +1726,13 @@
         var mode = MODES[list.mode];
         listColumn = name;
         markColumn(name);
+        leaveInput();
         if (!tvLayout()) {
             list.foot.textContent = 'Tıklayınca açılır  ·  Oklar ve Enter da çalışır  ·  Esc: '
                 + (list.mode === 'episodes' && list.fromSeries ? 'diziler' : 'kapat');
             return;
         }
-        list.foot.textContent = (name === 'cats' ? mode.show : mode.ok + '  ·  ' + mode.left)
+        list.foot.textContent = (name === 'cats' ? mode.show : mode.ok + (mode.fav && okUpSeen ? '  ·  OK basılı: favori' : mode.fav ? '  ·  Yeşil: favori' : '') + '  ·  ' + mode.left)
             + '  ·  Geri: ' + (list.mode === 'episodes' && list.fromSeries ? 'diziler' : 'kapat');
     }
 
@@ -1439,7 +1742,13 @@
         listFillTimer = setTimeout(function () { showGroup(list.cats.items[i]); }, list.mode === 'live' ? 80 : 250);
     }
 
+    /** Secimin yapildigi grup; aramadan secilen icin liste sonra kendi kategorisinde acilir. */
+    function rememberGroup(kind, key, id) {
+        listLast[kind] = key === 'find' ? null : { key: key, id: id };
+    }
+
     function pickChannel(ch) {
+        rememberGroup('live', list.group.key, ch.Id);
         closeList();
         show(ch);
         if (ch.Id !== list.playing) {
@@ -1451,9 +1760,9 @@
     function pickVideo(v) {
         var name = list.mode === 'episodes' ? list.seriesName + ' · ' + list.group.name + ' · ' + (v.No ? v.No + '. bölüm' : v.Name) : v.Name;
         if (list.group.key) {
-            listLastKey[list.group.kind] = list.group.key;
+            rememberGroup(list.group.kind, list.group.key, v.Id);
         } else if (list.fromSeries) {
-            listLastKey.series = list.fromSeries;
+            rememberGroup('series', list.fromSeries, list.seriesId);
         }
         closeList();
         showText(name);
@@ -1488,7 +1797,30 @@
 
     function touchList() {
         clearTimeout(listIdleTimer);
-        listIdleTimer = setTimeout(closeList, LIST_IDLE);
+        listIdleTimer = setTimeout(closeList, listColumn === 'find' ? FIND_IDLE : LIST_IDLE);
+    }
+
+    function dropOkHold() {
+        clearTimeout(okTimer);
+        okTimer = null;
+    }
+
+    /** Kumandada OK: kisa basis (birakinca) acar, basili tutunca favoriye ekler / cikarir. */
+    function pressOk(i) {
+        var item = list.chans.items[i];
+        if (!okUpSeen || !MODES[list.mode].fav || !item) {
+            pickItem(i);
+            return;
+        }
+
+        okItem = item;
+        clearTimeout(okTimer);
+        okTimer = setTimeout(function () {
+            okTimer = null;
+            if (listOpen) {
+                toggleFavorite(item);
+            }
+        }, OK_HOLD);
     }
 
     function buildList() {
@@ -1501,12 +1833,23 @@
         var catHead = el('xsl-head', catsEl);
         var catTitle = el('xsl-title xsl-two', catHead);
         el('xsl-btn xsl-close', catHead, '✕');
+        var pins = el('xsl-pins', catsEl);
         var catsView = el('xsl-view', catsEl);
 
         var chansEl = el('xsl-col xsl-chans', panel);
         var head = el('xsl-head', chansEl);
         var back = el('xsl-btn xsl-back', head, '‹');
         var chanTitle = el('xsl-title xsl-cut', head);
+        var input = document.createElement('input');
+        input.className = 'xsl-input';
+        input.type = 'text';
+        input.setAttribute('aria-label', 'Ara');
+        input.setAttribute('autocomplete', 'off');
+        input.setAttribute('autocorrect', 'off');
+        input.setAttribute('autocapitalize', 'off');
+        input.setAttribute('enterkeyhint', 'search');
+        input.spellcheck = false;
+        head.appendChild(input);
         var clockEl = el('xsl-clock', head);
         el('xsl-btn xsl-close', head, '✕');
         var chansView = el('xsl-view', chansEl);
@@ -1514,7 +1857,8 @@
 
         list = {
             root: root, catsEl: catsEl, chansEl: chansEl, catTitle: catTitle, chanTitle: chanTitle, clock: clockEl, foot: foot,
-            cats: makeColumn(catsView),
+            head: head, input: input,
+            cats: makeColumn(catsView, pins),
             chans: makeColumn(chansView),
             mode: 'live', group: null, playing: null, target: null, seriesName: '', fromSeries: null
         };
@@ -1529,6 +1873,21 @@
             root.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true });
         });
 
+        input.addEventListener('input', function () {
+            touchList();
+            var g = list.group;
+            if (g && g.special === 'find' && g.text !== input.value) {
+                g.text = input.value;
+                runFind(g);
+            }
+        });
+        // Alana isaretciyle basilinca da yazma durumuna gecilir.
+        input.addEventListener('focus', function () {
+            if (listOpen && listColumn !== 'find' && list.group && list.group.special === 'find') {
+                setColumn('find');
+            }
+        });
+
         root.addEventListener('mousemove', touchList);
         root.addEventListener('click', function (e) {
             touchList();
@@ -1537,15 +1896,17 @@
                 closeList();
             } else if (e.target === back) {
                 setColumn('cats');
-            } else if (catsView.contains(e.target)) {
+            } else if (catsView.contains(e.target) || pins.contains(e.target)) {
                 var g = list.cats.at(e.clientY);
                 if (g >= 0) {
                     list.cats.move(g);
-                    setColumn('chans');
+                    enterGroup();
                 }
             } else if (chansView.contains(e.target)) {
                 var i = list.chans.at(e.clientY);
-                if (i >= 0) {
+                if (i >= 0 && list.chans.onHeart(i, e.clientX)) {
+                    toggleFavorite(list.chans.items[i]);
+                } else if (i >= 0) {
                     pickItem(i);
                 }
             }
@@ -1562,8 +1923,11 @@
             listPointer = { x: e.clientX, y: e.clientY };
             touchList();
             var i = list.chans.at(e.clientY);
-            if (i >= 0 && (i !== list.chans.focus || listColumn !== 'chans')) {
-                setColumn('chans');
+            if (i >= 0 && (i !== list.chans.focus || listColumn === 'cats')) {
+                // Arama yazilirken fare oynarsa yazi alani birakilmaz.
+                if (listColumn !== 'find') {
+                    setColumn('chans');
+                }
                 list.chans.focus = i;
                 list.chans.scroll(0);
             }
@@ -1597,6 +1961,7 @@
         }
 
         listOpen = true;
+        listReturnFocus = document.activeElement;
         pushBack();
         hideEdge();
         touchList();
@@ -1658,7 +2023,7 @@
 
         list.cats.set(groups, current, emptyText);
         showGroup(groups[current]);
-        if (oneColumn() && groups.length) {
+        if (oneColumn() && groups.length && groups[current].special !== 'find') {
             // Tek sutunda once izlenenin bulundugu liste; kategorilere ‹ ile donulur.
             setColumn(groups[current].up ? 'cats' : 'chans');
         }
@@ -1672,6 +2037,46 @@
         }
     }
 
+    /** Kanal listesinin basindaki ozel gruplar; favori ve izlenme bilgisi Jellyfin'den. */
+    function liveSpecials(all) {
+        var find = findGroup('live');
+        if (find.text.trim()) {
+            find.items = findChannels(all, find.text);
+        }
+        var recent = all.filter(function (c) { return c.UserData && c.UserData.LastPlayedDate; });
+        recent.sort(function (x, y) { return Date.parse(y.UserData.LastPlayedDate) - Date.parse(x.UserData.LastPlayedDate); });
+        var groups = [find, { name: 'Favoriler', special: 'fav', key: 'fav', items: all.filter(isFavorite), guideAt: 0 }];
+        if (recent.length) {
+            groups.push({ name: 'Son izlenenler', special: 'recent', key: 'recent', items: recent.slice(0, RECENT_COUNT), guideAt: 0 });
+        }
+        return groups;
+    }
+
+    /**
+     * Acilista secili grup: izlenen oge listeden secildiyse secildigi grup; kanallarda favori varsa
+     * Favoriler; yoksa izlenenin bulundugu kategori.
+     */
+    function startGroup(groups, kind, id) {
+        var last = listLast[kind];
+        var here = -1;
+        var first = -1;
+        var fav = -1;
+        for (var i = 0; i < groups.length; i++) {
+            var g = groups[i];
+            var has = g.here || (!!g.items && indexOfChannel(g.items, id) >= 0);
+            if (last && last.key === g.key && (last.id === id || (has && !g.special)) && (g.special !== 'find' || has)) {
+                return i;
+            }
+            if (g.special) {
+                fav = kind === 'live' && g.special === 'fav' && g.items.length ? i : fav;
+            } else {
+                first = first < 0 ? i : first;
+                here = here < 0 && has ? i : here;
+            }
+        }
+        return fav >= 0 ? fav : here >= 0 ? here : Math.max(0, first);
+    }
+
     function openLive() {
         var request = startMode('live');
         loadChannels().then(function (all) {
@@ -1683,13 +2088,13 @@
                 list.sourceCats = categories;
             }
             list.playing = playingId();
-            var current = 0;
-            listGroups.forEach(function (g, i) {
-                if (indexOfChannel(g.items, list.playing) >= 0) {
-                    current = i;
-                }
-            });
-            fillMode(request, listGroups, current, 'Kanal yok.');
+            markWatched(all[indexOfChannel(all, list.playing)]);
+            var groups = liveSpecials(all).concat(listGroups);
+            var current = startGroup(groups, 'live', list.playing);
+            if (fillMode(request, groups, current, 'Kanal yok.') && groups[current].special) {
+                // Favoriler ya da son izlenenlerle acildiysa tek tusla kanala gecilir.
+                setColumn('chans');
+            }
         }).then(null, function () {
             failMode(request, 'Kanal listesi alınamadı');
         });
@@ -1701,14 +2106,16 @@
         list.target = target;
         list.playing = session.item && (kind === 'series' ? session.item.SeriesId : session.item.Id);
         getJson('XtreamStrm/WatchList/' + kind, target ? { playing: target } : {}).then(function (r) {
-            var current = -1;
-            var groups = (Array.isArray(r) ? r : []).map(function (c, i) {
-                if (c.here && (current < 0 || c.key === listLastKey[kind])) {
-                    current = i;
-                }
-                return { name: c.name, key: c.key, kind: kind, count: c.count, here: c.here && target === list.playing, items: null };
+            var groups = (Array.isArray(r) ? r : []).map(function (c) {
+                var special = /^(fav|recent|new)$/.test(c.key) ? c.key : null;
+                return { name: c.name, key: c.key, kind: kind, count: c.count, special: special, here: c.here, items: special && c.count === 0 ? [] : null };
             });
-            if (fillMode(request, groups, Math.max(0, current), 'Kategori yok.') && enter && groups.length) {
+            if (groups.length) {
+                groups.unshift(findGroup(kind));
+            }
+            var current = startGroup(groups, kind, target);
+            groups.forEach(function (g) { g.here = g.here && target === list.playing; });
+            if (fillMode(request, groups, current, 'Kategori yok.') && enter && groups.length) {
                 setColumn('chans');
             }
         }).then(null, function () {
@@ -1816,6 +2223,13 @@
         if (listOpen) {
             listOpen = false;
             listRequest++;
+            dropOkHold();
+            if (document.activeElement === list.input) {
+                list.input.blur();
+                if (listReturnFocus && listReturnFocus !== document.body && document.body.contains(listReturnFocus)) {
+                    listReturnFocus.focus();
+                }
+            }
             popBack();
             list.root.classList.remove('xsl-open');
         }
@@ -1846,10 +2260,14 @@
         var col = inCats ? list.cats : list.chans;
         var n = col.items.length;
         var go = inCats ? focusCategory : col.move;
+        var finding = !inCats && list.group && list.group.special === 'find';
         touchList();
+        if (k !== 'ok') {
+            dropOkHold();
+        }
 
         if (k === 'back' && list.mode === 'episodes' && list.fromSeries) {
-            listLastKey.series = list.fromSeries;
+            listLast.series = { key: list.fromSeries, id: list.seriesId };
             openSeries(list.seriesId, true);
         } else if (k === 'back' || k === 'yellow') {
             closeList();
@@ -1863,6 +2281,15 @@
             }
         } else if (!n) {
             return true;
+        } else if (k === 'up' && finding && col.focus === 0) {
+            // Sonuclarin basindan yukari: yazi alani.
+            if (!repeat) {
+                setColumn('find');
+            }
+        } else if (k === 'green') {
+            if (!inCats && !repeat) {
+                toggleFavorite(col.items[col.focus]);
+            }
         } else if (k === 'up' || k === 'down') {
             var to = col.focus + (k === 'down' ? 1 : -1);
             // Basa / sona sarma yalnizca yeni basista; tus basili tutulunca ucta durur.
@@ -1885,15 +2312,54 @@
                 openSeries(list.seriesId);
             }
         } else if (k === 'right') {
-            setColumn('chans');
+            if (inCats) {
+                enterGroup();
+            }
         } else if (k === 'ok') {
             if (inCats) {
-                setColumn('chans');
+                enterGroup();
             } else if (!repeat) {
-                pickItem(col.focus);
+                pressOk(col.focus);
             }
         }
         return true;
+    }
+
+    /** Yazi alanindayken listeye ait tuslar; false = tus yaziya kalir. */
+    function inputKey(e) {
+        switch (e.keyCode) {
+            case 13:
+            case 40:
+                if (list.chans.items.length && !list.group.busy) {
+                    setColumn('chans');
+                } else {
+                    // Sonuc gelince gecilir.
+                    list.group.enter = list.group.busy;
+                }
+                return true;
+            case 38:
+                return true;
+            case 37:
+                if (list.input.selectionStart || list.input.selectionEnd || oneColumn()) {
+                    return false;
+                }
+                setColumn('cats');
+                return true;
+            case 27:
+            case 461:
+            case 10009:
+                if (tvLayout() || oneColumn()) {
+                    setColumn('cats');
+                } else {
+                    closeList();
+                }
+                return true;
+            case 405:
+                closeList();
+                return true;
+            default:
+                return false;
+        }
     }
 
     function consumeKey(e) {
@@ -1903,6 +2369,17 @@
 
     /** Listenin tuslari; true = tus kullanildi. */
     function onListKey(e) {
+        if (listOpen && e.target === list.input) {
+            touchList();
+            if (inputKey(e)) {
+                consumeKey(e);
+            } else {
+                // Harf yaziya gider; Jellyfin'in kisayollari (bosluk, F, M...) calismaz.
+                e.stopImmediatePropagation();
+            }
+            return true;
+        }
+
         if (!listEnabled() || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
             return false;
         }
@@ -1939,9 +2416,20 @@
     }
 
     function onKeyUp(e) {
+        if (e.keyCode === 13) {
+            okUpSeen = true;
+            if (okTimer) {
+                dropOkHold();
+                if (listOpen) {
+                    pickItem(list.chans.items.indexOf(okItem));
+                }
+            }
+        }
         if (swallowKeyUp[e.keyCode]) {
             delete swallowKeyUp[e.keyCode];
             consume(e);
+        } else if (listOpen && e.target === list.input) {
+            e.stopImmediatePropagation();
         }
     }
 

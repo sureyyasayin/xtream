@@ -33,6 +33,9 @@ public sealed class VodItem
 
     public string? Tmdb { get; set; }
 
+    /// <summary>Saglayiciya eklendigi an (Unix saniyesi); bilinmiyorsa bos.</summary>
+    public long? Added { get; set; }
+
     /// <summary>Kutuphanedeki .strm dosyasi (film karti acilsin diye); yoksa bos.</summary>
     public string? Path { get; set; }
 }
@@ -58,11 +61,17 @@ public sealed class CatalogSeries
 
     public string? Plot { get; set; }
 
+    /// <summary>Saglayicinin verdigi diger bilgiler (tur, oyuncular, yonetmen, arka plan, fragman...).</summary>
+    public ProviderInfo? Info { get; set; }
+
     public int? Year { get; set; }
 
     public float? Rating { get; set; }
 
     public string? Tmdb { get; set; }
+
+    /// <summary>Saglayicida son degistigi an, yani son bolumun eklenmesi (Unix saniyesi); bilinmiyorsa bos.</summary>
+    public long? Added { get; set; }
 
     /// <summary>Kutuphanedeki dizi klasoru ve dosya adi koku (dizi/bolum karti acilsin diye); yoksa bos.</summary>
     public string? Dir { get; set; }
@@ -76,6 +85,12 @@ public sealed class CatalogSeries
         Dir == null || Base == null
             ? null
             : System.IO.Path.Combine(Dir, $"Season {season:00}", $"{Base} S{season:00}E{episode:00}.strm");
+}
+
+/// <summary>Filmlerin saglayicidan alinan kunyeleri: stream_id -> kunye.</summary>
+public sealed class VodInfoStore
+{
+    public Dictionary<string, ProviderInfo> Items { get; set; } = new();
 }
 
 public sealed class EpisodeItem
