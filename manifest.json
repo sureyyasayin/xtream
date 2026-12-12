@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.26.0",
+        "changelog": "Tarayicida canli kanal izlerken yayin kisa sure kesilirse oynatici kapanmaz, kendiliginden yeniden baglanir (ayar: LiveReconnect, varsayilan acik).",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.26.0.zip",
+        "checksum": "e696aaaac87296d298a7217f0afa0619",
+        "timestamp": "2026-12-12T07:51:55Z"
+      },
+      {
         "version": "1.5.25.0",
         "changelog": "Izlerken acilan listede arama, favoriler, son izlenenler ve bu hafta eklenenler. Film ve dizi sayfasinda ek bilgiler ve serinin diger filmleri (ayar: DetailInfo, varsayilan acik). TMDb'de bilgisi olmayan film ve dizilerde ozet, oyuncu, tur ve afis saglayicidan alinir (ayar: ProviderInfo, varsayilan acik; filmler gecede en fazla 400).",
         "targetAbi": "12.4.0.0",
