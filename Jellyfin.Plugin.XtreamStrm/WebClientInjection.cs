@@ -122,7 +122,7 @@ public class WebClientInjectionMiddleware
 
     private static bool ShouldInject(HttpRequest request)
     {
-        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo))
+        if (!HttpMethods.IsGet(request.Method) || Plugin.Instance?.Configuration is not { } cfg || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo || cfg.LiveReconnect))
         {
             return false;
         }

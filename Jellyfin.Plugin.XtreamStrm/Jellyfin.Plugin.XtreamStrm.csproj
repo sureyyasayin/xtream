@@ -26,6 +26,7 @@
     <EmbeddedResource Include="Web\Themes.css" />
     <EmbeddedResource Include="Web\Themes.js" />
     <EmbeddedResource Include="Web\Details.js" />
+    <EmbeddedResource Include="Web\LiveReconnect.js" />
   </ItemGroup>
 
 </Project>
