@@ -496,7 +496,7 @@ public class XtreamSyncTask : IScheduledTask
                 Write(info);
                 if (cfg.ProviderInfo && NeedsInfo(info))
                 {
-                    run.InfoWanted.Insert(run.InfoFirst++, (id, Write));
+                    run.InfoWanted.Add((id, Write));
                 }
             }
             else if (lacking.Contains(file) && NeedsInfo(info))
@@ -557,14 +557,17 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         var items = new Dictionary<string, ProviderInfo>(CatalogStore.Load<VodInfoStore>(plugin.VodInfoPath).Items);
-        var wanted = run.InfoWanted.Take(MaxInfoLookups).ToList();
-        var (asked, filled, failures) = (0, 0, 0);
+
+        // Sira her gece karistirilir: hep hata veren birkac film digerlerinin onunu tikamasin.
+        var wanted = run.InfoWanted.OrderBy(_ => Random.Shared.Next()).Take(MaxInfoLookups).ToList();
+        var (asked, filled) = (0, 0);
+        var failed = new List<string>();
         try
         {
             foreach (var (id, write) in wanted)
             {
                 // Ust uste hata: saglayici yorulmasin, kalanlar sonraki geceye.
-                if (client.Blocked || failures >= 3)
+                if (client.Blocked || failed.Count >= 3)
                 {
                     break;
                 }
@@ -578,7 +581,10 @@ public class XtreamSyncTask : IScheduledTask
                         : new ProviderInfo();
                     info.At = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     items[id] = info;
-                    failures = 0;
+
+                    // Aradaki tek tuk hatalar saglayicidan degil filmden: bos sayilir, uzun sure yeniden sorulmaz.
+                    failed.ForEach(f => items[f] = new ProviderInfo { At = info.At });
+                    failed.Clear();
                     if (info.HasText())
                     {
                         filled++;
@@ -588,7 +594,7 @@ public class XtreamSyncTask : IScheduledTask
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    failures++;
+                    failed.Add(id);
                     _logger.LogDebug("Xtream STRM: {Id} icin film kunyesi alinamadi: {Error}", id, ex.Message);
                 }
             }
@@ -1651,10 +1657,8 @@ public class XtreamSyncTask : IScheduledTask
 
         public int GluedLookups { get; set; }
 
-        /// <summary>Kunyesi saglayicidan istenecek filmler (once TMDb'de karsiligi olmayanlar) ve kunye gelince nfo'yu yazan is.</summary>
+        /// <summary>Kunyesi saglayicidan istenecek filmler ve (TMDb'de karsiligi olmayanlarda) kunye gelince nfo'yu yazan is.</summary>
         public List<(string Id, Action<ProviderInfo?>? Write)> InfoWanted { get; } = new();
-
-        public int InfoFirst { get; set; }
 
         public int Movies { get; set; }
 
