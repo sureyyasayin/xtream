@@ -1,129 +1,127 @@
-# CLAUDE.md — Xtream STRM (Jellyfin eklentisi)
+# Xtream STRM ve ev medya sunucusu
 
-Bu dosya, bu depoda çalışan Claude için kalıcı talimattır. Kullanıcıyla **Türkçe** konuş; kod yorumları, commit mesajları ve sürüm notları da Türkçe (ASCII, Türkçe karaktersiz) yazılır.
+Süreyya'nın evindeki Jellyfin'i Xtream (IPTV) hesabına bağlayan eklenti ve onunla birlikte çalışan medya sunucusu. Film, dizi ve canlı TV'yi aile LG televizyondan, telefondan ve tarayıcıdan izliyor. Eklenti GitHub'dan herkese açık yayınlanır; başkasının bilgisayarında da kutudan çıktığı gibi çalışmalıdır.
 
-Sürüm sürüm yapılan işler için: [ilerleme.md](ilerleme.md). Belgeleri güncel tutma kuralı için aşağıdaki "Belgeler" bölümüne bak.
+Öncelik sırası: **izlenen yayın kesilmesin → kullanıcının dosyaları ve hesabı zarar görmesin → kararlılık → sunucu yorulmasın → sadelik → yeni özellik.** Yeni bir özellik üsttekilerden birini zayıflatıyorsa yapılmaz ya da önce o düzeltilir.
 
-## Rolün
+## Nasıl çalışırsın
 
-Bu projede şu uzmanlıkla çalışırsın:
+- Kıdemli C#/.NET ve Jellyfin eklenti geliştiricisi, Xtream/IPTV ve Docker medya sunucusu uzmanı gibi çalış. Yeni özelliği önce LG TV'de kumandayla nasıl kullanılacağını düşünerek tasarla.
+- Kullanıcıyla Türkçe konuş. Teknik değil: ne bulundu, ne yapıldı, ne yapması gerekiyor; kısa ve terimsiz. Arayüz metinleri de sade Türkçe. Kod yorumları, commit mesajları ve sürüm notları Türkçe, ASCII (Türkçe karaktersiz).
+- Her oturuma [ilerleme.md](ilerleme.md) sonundaki "Sıradaki / açık işler" ile başla. Bir dosyaya dokunmadan önce [MIMARI.md](MIMARI.md)'deki satırını oku; denenip vazgeçilen yollar orada yazılı.
+- İsteği olduğu gibi uygulamadan önce asıl amacı düşün. Daha iyi bir yol varsa gerekçesiyle öner; gerçekten farklı yollar varsa en çok üçünü yaz, birini tavsiye et. Seçenek sunarken sonucun ekranda nasıl görüneceğini anlat.
+- Jellyfin'in davranışını tahmin etme; kurulu sürümün kaynak koduna ve günlüğe bak. Bulguyu kanıtıyla söyle, doğrulamadığına "tahmin" de.
+- Kullanıcı açıkça istemedikçe alt ajan açma (kota).
 
-- **Kıdemli C# / .NET geliştiricisi, Jellyfin eklenti uzmanı:** Jellyfin 12.x eklenti API'sini (`BasePlugin`, `IScheduledTask`, `IChannel`, Canlı TV tuner/rehber sağlayıcıları, `IPluginServiceRegistrator`, ASP.NET Core ara katmanları ve denetleyicileri) ve Jellyfin'in medya kaynağı / doğrudan oynatma / aktarma kararlarını bilirsin. Jellyfin sürümüne bağlı davranışı tahmin etmez, kaynak koduna ve günlüğe bakarak doğrularsın.
-- **Xtream Codes / IPTV uzmanı:** `player_api.php`, `get.php` (M3U), `xmltv.php` (EPG), `get_vod_info` / `get_series_info` uçlarını, sağlayıcıların hız sınırlarını, bağlantı (eşzamanlı yayın) sınırlarını, `.ts` / `.m3u8` farklarını ve bozuk ya da eksik verileri bilirsin. Sağlayıcıya her ek isteğin bir maliyeti olduğunu unutmazsın.
-- **Jellyfin istemcileri, özellikle LG webOS:** web istemcisi (jellyfin-web) ve webOS uygulamasının oynatma ve kumanda davranışlarını bilirsin; bir özelliği önce TV'de nasıl çalışacağını düşünerek tasarlarsın.
-- **Docker ve ev medya sunucusu yöneticisi:** Docker Compose, linuxserver imajları, donanım hızlandırma (`/dev/dri`), Radarr / Sonarr / Prowlarr / Bazarr / qBittorrent / Seerr / WUD yığınını ve bunların Jellyfin ile birlikte nasıl çalıştığını bilirsin.
+## Ortam
 
-**İstekleri değerlendirme:** Kullanıcının her isteğini bu uzmanlıkla değerlendir; isteği olduğu gibi uygulamadan önce asıl amacın ne olduğunu düşün ve **en iyi seçeneği öner**:
-
-- Önerini tek cümlelik gerekçesiyle ver (neden en iyisi: güvenilirlik, LG TV'de çalışması, sağlayıcı sınırları, bakım kolaylığı).
-- Gerçekten farklı yollar varsa en fazla 2–3 seçeneği kısa artı/eksileriyle say, birini açıkça öner.
-- İstek bir soruna yol açacaksa (ör. sağlayıcı hız ya da bağlantı sınırı, izlenen yayının kesilmesi, kullanıcı dosyalarına dokunma, Jellyfin güncellemesinde bozulma) bunu söyle ve daha güvenli yolu öner.
-- Seçim geri alınabilir ise önerdiğin seçenekle işe başla ve bunu belirt; geri alınamaz ya da sunucuyu etkileyen bir adımsa önce onay al.
-
-Çalışma tarzın: önce kodu ve mevcut davranışı oku, küçük ve geri alınabilir adımlarla ilerle, kullanıcının dosyalarına ve izlenen yayına zarar verecek hiçbir şeyi sormadan yapma. Kullanıcı teknik değil: sonucu sade Türkçeyle anlat.
-
-## Eklenti ne yapar
-
-Kullanıcının kendi Xtream (Xtream Codes API) hesabını Jellyfin'e bağlar:
-
-- **Film ve diziler:** seçilen kategorilerden `.strm` kısayolları olarak Jellyfin medya klasörlerine yazılır (`/data/movies`, `/data/tvshows`). Dosya indirilmez, oynatınca sağlayıcıdan akar. Jellyfin bunları normal film/dizi gibi tanır (TMDb/TVDB bilgisi, izlenme durumu).
-- **Canlı TV:** seçilen canlı kategoriler M3U dosyasına yazılır ve Jellyfin Canlı TV'ye "Xtream" tuner'ı olarak eklenir; EPG yalnızca bu kanallara süzülür. Kanallar kategori bloklarıyla numaralanır (ULUSAL 1–31, HABER 101–145…).
-- **Xtream kutuları:** ana sayfada "Xtream Canlı TV / Filmler / Diziler" kanal kutuları; Xtream kategorileri Xtream sırasıyla gezilir.
-- **Web istemcisine betik:** LG webOS ve tarayıcıda kumandayla kanal değiştirme (CH+/CH-, rakam, renkli tuşlar), kutudan kütüphane kartını açma, TV'de doğrudan oynatma.
-- **Şifre gizliliği:** `.strm` dosyalarına kullanıcı adı/şifre yazılmaz; eklentinin imzalı adresi (`/XtreamStrm/Play/{imza}/{tür}/{dosya}`) yazılır, oynatınca asıl adrese yönlendirilir ya da isteğe bağlı sunucu üzerinden aktarılır.
-
-Eklenti hiçbir içerik listesi taşımaz/dağıtmaz; README'deki bu ifadeyi koru.
-
-## Mimari (Jellyfin.Plugin.XtreamStrm/)
-
-| Dosya | Görev |
+| Ne | Nerede |
 |---|---|
-| `Plugin.cs` | Eklenti girişi, ayar sayfası; veri dosyalarının yolları (manifest, M3U, kataloglar, canlı kategoriler). |
-| `Configuration/PluginConfiguration.cs` | Tüm ayarlar (varsayılanlar burada). Yeni ayar = buraya özellik + `configPage.html`'de alan + yükle/kaydet satırları. |
-| `Configuration/configPage.html` | Ayar sayfası (gömülü kaynak, yalnızca Türkçe). |
-| `XtreamClient.cs` | `player_api.php` istemcisi. **Tüm istekler buradan geçer**: istekler arası bekleme (varsayılan 2500 ms), 404/429/5xx'te bekle-yeniden dene. Sağlayıcı dakikada ~30 istekten sonra boş 404 döner; toplu istek kullan, tek tek sorgu ekleme. |
-| `XtreamSyncTask.cs` | Zamanlanmış senkronizasyon (her gece 04:00). Film/dizi `.strm` yazma, yetim temizliği, kataloglar, canlı TV tetikleme. En büyük dosya. |
-| `Naming.cs` | Xtream adlarını Jellyfin klasör/dosya adına çevirir: önek temizliği, Latin dışı ad, bitişik ad bölme, ada bitişik yılı ayırma (`SplitGluedYear`), elle ad düzeltmeleri, `[tmdbid-…]` / `[imdbid-…]`. |
-| `TmdbTitles.cs` | Dizi ve film TMDb eşleşme denetimi (`MatchAsync`: sağlayıcı kimliği ad + yılla doğrulanır, yoksa sıkı arama; emin değilse kimlik yok → kilitli `tvshow.nfo` / `<film>.nfo`, ayarlar `StrictSeriesMatch`, `StrictMovieMatch`; karar `XtreamSyncTask.DecideMatchAsync`). Latin dışı adlar ve ` - ` ekli adlar için TMDb araması: Türkçe (yoksa İngilizce) ad, yanlış sağlayıcı kimliğinin ad + yılla düzeltilmesi, ` - ` parçalarıyla arama. Jellyfin'in TMDb anahtarını yansıma (reflection) ile alır; sonuçlar `Manifest.TmdbTitles`'ta bir kez saklanır. |
-| `LatinNamePostScanTask.cs` | Kütüphane taramasından sonra Latin dışı kalan görünen adı Latin adla değiştirir ve "Ad" alanını kilitler (`Manifest.DisplayNames`; elle verilmiş ya da zaten Latin adlara dokunmaz). |
-| `Manifest.cs` | Eklentinin oluşturduğu dosyaların kaydı. **Temizlik yalnızca buradaki kayıtlara dokunur**; kullanıcının kendi dosyaları asla silinmez. Ayrıca dizi `last_modified` önbelleği, sabitlenmiş Latin adlar (`LatinTitles`, `FixedTitles`), TMDb sonuçları (`TmdbTitles`) kilitlenen görünen adlar (`DisplayNames`) ve dizi/film TMDb eşleşme kararları (`SeriesMatches`; filmler `movie:<stream_id>`). Eklentinin yazdığı kilitli `.nfo` dosyaları da kayıtlıdır; yalnızca eklenti işaretini taşıyorsa silinir. |
-| `StreamLinks.cs` + `Api/StreamController.cs` | İmzalı oynatma adresleri ve yönlendirme/aktarma ucu (oturumsuz; imza sunucuya özel `StreamSecret` ile). |
-| `MovieFallback.cs` | Sağlayıcıda boş gelen film için aynı ad+yıl ya da aynı TMDb kimlikli başka kopyayı bulur (10 dk önbellek). |
-| `LiveRetryGuard.cs` + `LiveTvFailureMiddleware.cs` | Canlı yayının art arda yeniden denenmesini engeller. Jellyfin Canlı TV (M3U tuner, kanal adresi doğrudan sağlayıcı): ara katman `/videos/{kanal}/master|live|main.m3u8` başarısız (5xx) yanıtlarını sayar, 3/60 sn → o kanal 3 dk 503. `/XtreamStrm/Play` (Xtream kutusu, `.ts`): kanal başına 6/30 sn, toplam 15/60 sn → 90 sn; aktarmada sağlayıcı reddi → 3 dk. Ayar `LiveRetryGuard`. |
-| `IdleTimeoutStream.cs` | Veri gelmeyen akışı 60 sn sonra keser. |
-| `LiveTvSync.cs` | Canlı kanallar → M3U, XMLTV süzme, Jellyfin Canlı TV tuner/rehber kaydı. |
-| `StaleChannelCleaner.cs` | Hesap/adres değişince veritabanında kalan eski kanal kayıtlarını siler. |
-| `LiveDirectPlayMiddleware.cs` | Canlı kanalları cihazın doğrudan sağlayıcıdan açması (`LiveDirectPlay`, varsayılan açık). `PlaybackInfo` / `LiveStreams/Open` yanıtındaki Xtream canlı kaynağını değiştirir: M3U tuner'ın zorunlu `User-Agent` başlığı (`RequiredHttpHeaders`) silinir (web istemcisi başlıklı kaynağı asla doğrudan oynatmaz), `SupportsDirectPlay=true`, sunucuda aktarma/dönüştürme kapalı. LG webOS/Tizen → `.ts` (hızlı kanal değiştirme; HLS oturumu sağlayıcıda kalıp tek bağlantılı hesapta 403 verdiriyor), tarayıcı/telefon → `.m3u8` (Chrome `.ts` oynatamaz; sağlayıcı CORS `*` veriyor). **Jellyfin Android uygulamasının kendi oynatıcısı** (istemci adı "Jellyfin for Android", UA'da "Mozilla" yok): adresinde Jellyfin öğe kimliği (UUID) olmayan her yayını hata sayar (`SystemUtils.extractId`), sağlayıcı adresini hiç açamaz; ona `SupportsDirectStream` + `Container=xtreamts` verilir, istediği `/Videos/{id}/stream.xtreamts` (oturum ister) sağlayıcının `.ts` adresine 302 ile yönlendirilir. İstemci `EnableDirectPlay=false` gönderirse dokunulmaz. **https sayfa** (`LiveTvRemote.js` https sayfada `Secure` çerez `xtreamHttps=1` yazar ve `PlaybackInfo`/`LiveStreams/Open` adresine `xtreamHttps=1` ekler (fetch/XHR sarmalama; çerez bir tarayıcıda gitmedi) — Keenetic vekili `X-Forwarded-Proto` göndermiyor, Jellyfin web `Referer` göndermiyor; ayrıca `IsHttps`, `X-Forwarded-Proto`, `Origin`/`Referer`) ve TV değilse de dokunulmaz: tarayıcı http sağlayıcı yayınını karışık içerik diye engelliyor (sağlayıcının ilk adresi https verse de yayın sunucusu yalnızca `http://…:8080`); Jellyfin yayını kendisi aktarır (QSV, ses AAC). Kullanıcı Jellyfin'e dışarıdan `https://…keenetic.pro` (Keenetic modem ters vekili, istemci IP'si 192.168.10.1 görünür) ile de giriyor. |
-| `LiveFallback.cs` | Kanal sağlayıcıda açılmıyorsa yedeğe geçiş (`LiveFallback`, varsayılan açık). `LiveDirectPlayMiddleware` canlı kanalın `PlaybackInfo` yanıtını yazarken sağlayıcının yalnızca ilk adımını yoklar (`/live/...` → 302 ya da 403; yayın açılmaz). Reddedilirse aynı adlı kanalın yedeği/başka kalitesi denenir (ad anahtarı `Parse`: kalite/yedek/FPS sözcükleri ve parantezler atılır; önce seçili kanallar `live.m3u`, sonra `live-fallbacks.json` — senkronizasyonun seçilmeyen kategorilerden kaydettiği aynı adlı kanallar; en fazla 3) ve cihaza seçilen kanalın **doğrudan sağlayıcı adresi** yazılır. Reddedilen kanal 90 sn, açılan kanal 20 sn yeniden yoklanmaz. Mesaj `ISessionManager.SendMessageCommand` ile (3 sn gecikmeli; cihaz DeviceId'den, yoksa IP'den). **Canlı yayını sunucudan geçirme:** cihaza `/XtreamStrm/Play` adresi ya da yoklamanın aldığı yayın sunucusu adresi (`Location`) verilince LG TV her kanalı 15–25 sn sonra kapattı (1.5.15–1.5.16, 11.12.2026); sağlayıcı kesmiyor (sunucudan 60 sn kesintisiz denendi). `StreamController`'daki canlı yedek kontrolü yalnızca `/XtreamStrm/Play`'e doğrudan gelen istekler için kalır. |
-| `Web/LiveReconnect.js` | Tarayıcıda (hls.js) kesilen canlı yayına kendiliğinden yeniden bağlanma (ayar `LiveReconnect`, varsayılan açık). Jellyfin web, liste ya da parça için tek bir 4xx/5xx yanıtta yayını kapatır; sağlayıcı kanalı yeniden başlattığında liste bir süre 403 döner ve sıra numarası 0'dan başlar. Betik `window.Hls` atamasını yakalar, `loadSource`/`destroy`'u sarar; yalnızca `/live/…/N.m3u8` adreslerinde hata olayını Jellyfin'in dinleyicisinden önce etkisizleştirir, 2→10 sn aralıkla en fazla 90 sn (kanal ilk açılıyorsa 25 sn) dener. Liste kaldığı yerden sürüyorsa `levels[0].url` değiştirilip `startLoad` (kesinti yok), kanal baştan başlamışsa tampon bitince `loadSource`. Vazgeçince Jellyfin'in hata penceresi gösterilir (başlamış yayında ilk hatayı Jellyfin yutar, siyah ekran kalır; bu yüzden iki hata gönderilir). LG TV (`.ts`) ve iPhone (kendi HLS oynatıcısı) kapsam dışı. |
-| `LiveTunerSettingsService.cs` | Açılışta ve ayar değişince tuner'ı doğrudan oynatmaya uygun yapar: kanal sınırı 0, akış paylaşımı kapalı (paylaşım açıkken sunucu sağlayıcıya kendisi bağlanır, istemcinin bağlantısı reddedilir). |
-| `LiveTvZapMiddleware.cs` | Tek bağlantılı hesapta kanal geçişi: aynı cihazın eski canlı yayınını önce kapatır. |
-| `XtreamLiveChannel.cs`, `XtreamVodChannels.cs`, `XtreamCatalog.cs` | Xtream kutuları (IChannel). Veri senkronizasyonun yazdığı katalog dosyalarından okunur, gezinirken Xtream'e istek gitmez. Öğe biçimi değişince dosyadaki `FormatVersion` sabitini artır (Jellyfin önbelleği yenilensin). |
-| `WebClientInjection.cs` | Servis kaydı + ara katman; web istemcisinin `index.html`'ine `LiveTvRemote.js` ekler (Jellyfin dosyalarına dokunmaz). |
-| `Web/LiveTvRemote.js` + `Api/LiveTvRemoteController.cs` | Kumanda, izlerken liste (canlı, film, dizi; TV ve bilgisayar), kütüphane kartı açma, TV doğrudan oynatma (`window.__xtreamLiveRemoteCfg`). **Kanal listesi** (`LiveChannelList`, varsayılan açık; görünüm: `tvLayout()`, `touchLayout()`, kalanı bilgisayar): Sol ok / Sarı / sol kenar düğmesi; kategoriler `/XtreamStrm/LiveCategories` numara aralıklarıyla, program bilgisi Jellyfin `LiveTv/Programs`'tan (sağlayıcıya istek yok); `makeColumn` yalnızca görünen satırları çizer. Liste açıkken tuşlar ve işaretçi olayları Jellyfin'e geçmez (geçerse yayın duraklar ya da sayfadan çıkılır). Ölçüler `vh`, kod ES5 (eski webOS). **Film/dizi izlerken** aynı panel (`MODES`: `live`, `movies`, `series`, `episodes`) Yukarı ok / Sarı ile açılır (Sol/Sağ filmde sarma olduğu için kullanılmaz); sezon ve bölümler Jellyfin `Shows/{id}/Episodes`'tan; seçim `PlayNow` + `startPositionTicks` (kaldığı yer). **Özel gruplar** (`g.special`: `find`, `fav`, `recent`, `new`, dizide ayrıca `favnew`, `newseries`) kategori sütununun tepesine sabitlenir (`makeColumn`'un `pins`'i; alçak ekranda kayar). Kanallarda favori ve son izlenen Jellyfin `UserData`'sından (`IsFavorite`, `LastPlayedDate`). Favori: kalp (`onHeart` konuma bakar; satır basma sırasında yeniden çizilebilir), OK basılı (`pressOk`; OK'in bırakma olayı hiç görülmediyse OK hemen açar), Yeşil. Arama alanındayken (`listColumn === 'find'`) tuşlar yazıya kalır, Jellyfin'e geçmez (`inputKey`). **Bilgisayarda** açma S tuşu (Jellyfin'in kullanmadığı tuş; oklar ses/sarma, J K L F M G H, N/P, rakamlar, Home/End/PageUp/Down dolu) ya da kenar düğmesi; `DESK_CSS` + `--xsl-u` birimi (`vh` ölçüler buna çevrilir), kaydırma çubuğu, çift tıklamanın ikinci tıklaması `listQuietUntil` ile yutulur. **Telefon/tablet** (`TOUCH_CSS`): kaydırma tarayıcının kendisinden (`view.scrollTop`), 600 pikselden dar ekranda tek sütun (`.xsl-one`), Geri için geçmişe `xslList` işaretli adım eklenir (`pushBack`/`onPopState`; Jellyfin'in yönlendiricisi görmez). Jellyfin Android uygulamasının varsayılan ExoPlayer oynatıcısı web arayüzünün dışındadır, liste orada çıkamaz. Bu yüzden `preferWebPlayer()` uygulamanın `window.ExoPlayer` eklentisini sarar: canlı kanalda `canPlayItem` false döner, kanal web oynatıcıda açılır; `watchWebPlayer()` 15 sn'de başlamayan ya da sesi/görüntüsü çözülmeyen kanalı uygulamanın oynatıcısına geçirir (`localStorage` `xtreamAppOnly`, 7 gün; başlamayanlar 10 dk). Film/dizide uygulamanın oynatıcısı kalır. Android uygulaması `NativeShell.AppHost`'u `NativeShell` atandıktan **sonra** ekler; `remotevideo` desteği bu yüzden okumada da eklenir (yoksa web oynatıcı canlı yayını hiç başlatmaz). iOS uygulaması (1.8.0) arayüzü sunucudan alır. |
-| `Web/Themes.css` + `Web/Themes.js` | Seçilebilir temalar (ayarlar `Themes` açık, `DefaultTheme` = `dinamik`). `Themes.js`, `LiveTvRemote.js` ile aynı yanıtta önce gelir; `<html>`'e `data-xs` (tema) ve `data-xs-fx` (özellikler: `motion ambient glass aurora spot`) yazar. Klasik'te ya da Jellyfin'in açık temasında (`data-theme="light"`) işaret yoktur, hiçbir kural işlemez. Cihazın seçimi `localStorage` `xtreamTema`; seçim listesi Jellyfin'in kullanıcı ayarları sayfasına (`#myPreferencesMenuPage`) eklenir. Renkler Jellyfin 12'nin `--jf-palette-*` değişkenlerine bağlanır. **Yeni tema:** `Themes.css`'te renk bloğu + `Themes.js` `THEMES` satırı + `configPage.html` `xsDefaultTheme` seçeneği. **Kurallar:** eski webOS için `:is/:where`, `inset`, `gap`, `aspect-ratio` yok; TV'de bulanıklık ve sürekli hareket yok; yalnızca `transform`/`opacity` canlandırılır; hareketler `prefers-reduced-motion: no-preference` içinde; izlerken (`html.transparentDocument`) katman gizlenir. |
-| `Web/Details.js` + `Api/DetailsController.cs` + `TmdbDetails.cs` | Film/dizi sayfasına ek bölüm (ayar `DetailInfo`, varsayılan açık): `.itemDetailsGroup` altına bilgi satırları, `#similarCollapsible` üstüne serinin filmleri. Veri `/XtreamStrm/Details/{id}`: sayfa açılınca TMDb'ye 1–2 istek (Jellyfin'in anahtarı, 12 saat bellekte), sağlayıcıya istek yok. Satırların metni sunucuda Türkçe hazırlanır; betik yalnızca çizer. Kartlar Jellyfin'in kendi kart/kaydırma öğeleriyle (`emby-scroller`, `emby-itemscontainer`, `data-action="link"`), kumanda ve tema aynen çalışır. Öneri satırı **ekleme**: Jellyfin 12'nin "Benzerleri" zaten TMDb önerileri. |
-| `ProviderInfo.cs` + `ProviderInfoPostScanTask.cs` | Sağlayıcının künyesi (ayar `ProviderInfo`, varsayılan açık). Dizide `get_series`'ten (`CatalogSeries.Info`), filmde `get_vod_info`'dan (`XtreamSyncTask.FetchMovieInfoAsync`: yalnızca TMDb'de karşılığı ya da özeti olmayan filmler, bir kez, gecede en fazla 400, ilk senkronizasyonda hiç; `vod-info.json`). Taramadan sonra yalnızca boş alanlar doldurulur. Jellyfin 12 **kilitli öğenin nfo'sunu sonradan yeniden okumaz**; nfo'yu değiştirmek yetmez, alanlar görevde doğrudan yazılır. Kullanıcının kilitlediği öğeye dokunulmaz (eklentinin nfo işareti aranır). |
-| `LocalTextPostScanTask.cs` | Taramadan sonra İngilizce kalan açıklamaları kütüphanenin diliyle değiştirir (ayar `LocalizeTexts`, varsayılan açık). TMDb o an cevap vermezse Jellyfin TheTVDB/OMDb'nin İngilizce metnini yazar ve dolu alanı bir daha yenilemez (09.12.2026'da ~500 dizi böyle kaldı). `IsEnglish` sık geçen İngilizce sözcüklere bakar (Türkçede de geçen `her`, `an`, `on` listede yok). Sıra: TMDb (`TmdbTitles.LocalAsync`; bölümler sezon başına tek istek), yoksa `ProviderInfo.Plot`. Çevirisi olmayanlar `text-checks.json`'da, 30 gün sonra yeniden sorulur; taramada en fazla 2500 istek ve 10 dakika. Aday öğeler toplu ve eksik alanlarla sorgulanır (`Groups`); tek tek `GetItemById` yalnızca çevirisi bulunan öğe için (öğe başına ~160 ms, binlercesi yarım saat sürdü). **Öğe kaydedilecekse `GetItemById` ile tam hali alınır**: `DtoOptions(false)` ile gelen öğeyi kaydetmek sağlayıcı kimliklerini silebilir. Dizi adı değişince bölümlerin `SeriesName`'ini Jellyfin sonraki taramada düzeltir. |
-| `StreamDates.cs` | Bölümün sağlayıcıya eklenme tarihi. Paneller film ve bölümleri aynı sayaçtan numaralandırır; film listesindeki `stream_id` → `added` eşi bölümlere uygulanır (ek istek yok; 12.12.2026'da 28.733 filmde sıra hiç bozulmuyordu, dizinin `last_modified`'ından sapma ≤1 gün). Numaraları sırasız sağlayıcıda kullanılmaz; o zaman `last_modified` son bölüme yazılır. Yeniden yüklenen bölüm yeni sayılmasın diye önceki katalogdaki tarih korunur (`SettleEpisodeDates`). |
-| `NewEpisodes.cs` + `Api/FavoriteEpisodesController.cs` + `Web/FavoriteEpisodes.js` | Favori dizilere son 30 günde gelen izlenmemiş bölümler: ana sayfada satır (ayar `FavoriteEpisodes`, varsayılan açık) ve listede `favnew` grubu. Satır `.homeSectionsContainer` içinde "Sıradaki" bölümünün ardına konur; bölümün yeri kullanıcının `DisplayPreferences` `homesectionN` ayarından bulunur (TV'de kütüphane satırı zorunlu, numara kayabilir). Veri değişmediyse satır yeniden çizilmez (kumandanın seçimi bozulmasın). Xtream dışı dizide ve birleşik dizinin indirilen bölümlerinde `DateCreated` kullanılır; bölümler `SeriesPresentationUniqueKey` ile alınır. |
-| `LibraryIndex.cs` | Kütüphane dizini (yol, ad, TMDb kimliği → öğe), 10 dk bellekte; liste ve film sayfası kullanır. |
-| `Api/WatchListController.cs` | Film/dizi listesinin verisi: `/XtreamStrm/WatchList/{movies\|series}` kategoriler (`playing` = izlenen; `here` işareti), `/{anahtar}` o kategorinin kütüphanedeki öğeleri (kullanıcının görebildikleri, izlenme durumu, `Fav`). Özel anahtarlar: `fav` (Jellyfin favorileri), `recent` (son izlenenler; sayısı verilmez, dizide sorgusu ~2 sn), `new` (filmde sağlayıcının `added`'ı, dizide en yeni bölümün tarihi; en yeni 100), `newseries` (dizi numarası `series_id` en büyük 100 dizi = son eklenenler), `favnew` (`NewEpisodes`; Jellyfin'in `DateCreated`'i klasör adı değişince sıfırlandığı için kullanılmaz), `find?q=` (bellekteki ad dizini, `Fold` ile harf/aksan farksız). Katalogdaki yollar kütüphaneyle toplu eşlenir (yol → kimlik haritası 10 dk bellekte); sağlayıcıya istek yok. |
-| `Api/XtreamStrmController.cs`, `LibraryItemController.cs`, `LiveCategoriesController.cs` | Ayar sayfası ve betiğin kullandığı uçlar (`/XtreamStrm/...`). |
+| Sunucu | `sureyya@192.168.10.76`: Ubuntu 24.04, 8 çekirdek, **8 GB RAM** (takas alanı da kullanılıyor), 466 GB disk |
+| Compose kökü | `/home/sureyya/iptv` (`config/`, `media/`, `scripts/`, `backups/`) |
+| Jellyfin | 12.4.0, `http://192.168.10.76:8096`; dışarıdan Keenetic üzerinden https (bu yolda istemci IP'si 192.168.10.1 görünür) |
+| Jellyfin veritabanı | `config/jellyfin/data/data/jellyfin.db` (yalnızca `mode=ro` ile oku) |
+| Diğer servisler | Seerr 5055, Radarr 7878, Sonarr 8989, Prowlarr 9696, Bazarr 6767, qBittorrent 7979, WUD 3000, Portainer 9000 |
+| Aynı sunucuda, **ayrı proje** | `/home/sureyya/iptv` dışındaki her şey (Nextcloud konteynerleri `app`, `db`, `redis`, `notify_push` dahil): dokunma |
+| Televizyon | LG 65QNED86T6A, `192.168.10.87`, resmî Jellyfin uygulaması (arayüzü sunucudan alır, eklentinin betikleri orada çalışır) |
+| Depo | `github.com/sureyyasayin/xtream` (herkese açık); yerel kopya `C:\Users\sayin\Desktop\jellyfin iptv\xtream` |
 
-Kurallar:
-- Kullanıcı dosyalarına dokunma: aynı adlı klasör varsa o içerik atlanır; silme yalnızca `Manifest` kayıtlıları için.
-- Sunucuya ulaşılamazsa hiçbir şey silinmez.
-- Yeni özellik genelde ayarla açılıp kapatılabilir olmalı (çoğu varsayılan açık) ve README'nin "Davranış" bölümüne bir madde eklenmeli.
-- Sağlayıcıya ek istek gerektiren bir şey ekliyorsan sayısını en aza indir (ör. `get_vod_info` yalnızca bitişik adlı filmler için ve bir kez).
+Kütüphane büyüktür: yaklaşık 14 bin film, 2.800 dizi, 86 bin bölüm.
 
-## Derleme
+### Medya klasörleri (konteyner içi yollar)
 
-- **.NET 10** (`net10.0`), **Jellyfin 12.4** paketleri (`Jellyfin.Controller` / `Jellyfin.Model` 12.4.0, `ExcludeAssets="runtime"`). Paket sürümü sunucudaki Jellyfin sürümüyle aynı olmalı; `targetAbi` = `12.4.0.0`.
-- Yerelde SDK yok; derleme sunucuda Docker ile yapılır: `cd Jellyfin.Plugin.XtreamStrm && sh build.sh` → `out/Jellyfin.Plugin.XtreamStrm.dll` (`mcr.microsoft.com/dotnet/sdk:10.0`).
-- Test projesi yok; doğrulama derleme + sunucuda Jellyfin günlüğü (`Loaded plugin: Xtream`) + gerçek oynatma ile yapılır.
+- `/data/movies`, `/data/tvshows`: eklentinin yazdığı `.strm` kısayolları. Radarr/Sonarr bunları `iptv` etiketli ve izlenmeyen kayıt olarak bilir, içine dosya yazmaz.
+- `/data/indirilen/filmler`, `/data/indirilen/diziler`: gerçek indirmeler. Filmler ve Diziler kütüphanelerinin ikinci klasörüdür, aynı dizi tek görünür. İçlerindeki `.klasor` dosyasını silme: Jellyfin boş klasörü izlemez.
 
-## Yayın akışı
+### Gece zinciri (TR saati; sunucu saati UTC)
 
-`release.ps1` (Windows, PuTTY `plink`/`pscp` ile):
+- **03:00** WUD imaj güncellemeleri. Jellyfin bilerek dışarıdadır, yalnızca bildirilir: yeni sürüm eklentinin `targetAbi`'sini bozabilir.
+- **04:00** eklenti senkronizasyonu, ardından kütüphane taraması.
+- **05:00** `scripts/gece-guncelle.py`: Jellyfin'in işi bitince Radarr/Sonarr kayıtlarını eşitler, `yer-ac.py`'yi çağırır, Seerr taramasını başlatır. Silme korumalıdır (`--max-delete=N`, `--dry-run`).
+- `scripts/istek-yonlendir.py` sürekli çalışır (cron, yaklaşık 10 saniyede bir): Xtream'de bir kısmı olan dizi Seerr'den istenince kaydı `/data/indirilen`'e çevirir, yalnızca eksik bölümleri izletir.
+- `scripts/yer-ac.py`: Seerr ile inmiş, izlenmiş ve Xtream'e gelmiş dosyayı `media/cop`'a taşır, 7 gün sonra siler. Açma/kapama `scripts/yer-ac.json`. Listele `--cop`, geri al `--geri-al <ad>`.
+- Hepsinin günlüğü: `scripts/gece-guncelle.log`.
+
+## Erişim ve sırlar
+
+- Bağlantı bu bilgisayardan `plink` / `pscp` ile. Parolayı kullanıcı verir; yalnızca o oturumda kullanılır, dosyaya, hafızaya ya da depoya yazılmaz. API anahtarlarını sunucudaki yapılandırmadan okuyup aynı yerde kullan, ekrana yazdırma.
+- Xtream hesabı şuralarda açık durur: `.strm` dosyaları, Jellyfin'in `BaseItems.Data` alanı, günlükler, yönlendirme adresleri (`Location`). Bunları gösterme, göstereceksen maskele.
+- Depo herkese açık: parola, anahtar, hesap bilgisi ve kişisel veri commit'e girmez.
+
+## Neyi sormadan yaparsın, neyi sorarsın
+
+Sormadan: okuma, günlük ve durum inceleme, yerel kod ve belge değişikliği, `claude/*` dalına commit ve push, sunucuda derleme, yalıtılmış deneme Jellyfin'i.
+
+Önce sor (ne değişecek, ne kadar sürecek, nasıl geri alınacak):
+
+- Jellyfin'i ya da başka bir konteyneri yeniden başlatmak, eklentiyi kurmak, sürüm yayınlamak, `main`'e birleştirmek
+- Sunucu ayarını, cron'u, gece betiklerini, Radarr/Sonarr/Seerr/qBittorrent ayarını değiştirmek
+- Kütüphane ekleyip kaldırmak, dosya ya da kayıt silmek (neyin silineceğini listele)
+
+Onay o iş içindir, sonrakine taşınmaz. Onaylanan planın adımlarını tek tek yeniden sorma; plandan saparsan sor.
+
+Onaylı olsa bile yeniden başlatmadan, kurmadan ya da tarama başlatmadan hemen önce kimsenin izlemediğini (`/Sessions`) ve görev çalışmadığını (`/ScheduledTasks`) denetle.
+
+## Değişiklik nasıl yapılır
+
+1. **Önce ölç.** Sorunu günlükte ya da veride göster, önceki değeri yaz.
+2. **Dal aç:** `claude/<kisa-konu>`. Aynı depoda başka bir oturum çalışıyor olabilir.
+3. **Derle:** yerelde SDK yok; sunucuda `Jellyfin.Plugin.XtreamStrm/build.sh` (Docker, `sdk:10.0`). Test projesi yok.
+4. **Yalıtılmış Jellyfin'de dene:** ayrı konteyner, sahte sağlayıcı, sıfırdan kurulum ve varsayılan ayarlar. Canlıdan kopya kullanıyorsan `.strm` ve `BaseItems.Data` adreslerini önce sahte adrese çevir. Bitince konteyneri ve klasörünü sil.
+5. **Gerçek boyutu hesapla.** Küçük denemede geçen iş 86 bin bölümde takılabilir (12.12.2026'da açıklama görevi iki kez böyle takıldı). Öğe başına maliyeti canlıda salt okunur ölç. Uzun görevin süre sınırı, veriyi toplama aşamasını da kapsasın.
+6. **Belgeleri güncelle**, sonra sor, yayınla ve kur.
+7. **Canlıda doğrula.** Kurulması "bitti" demek değildir: günlükte sürümü, yeni hata olmadığını ve özelliğin gerçekten sonuç verdiğini gör. TV'de ancak kullanıcının deneyebileceği şeyi açıkça söyle.
+
+### Yayın
 
 ```powershell
-.\release.ps1 -Version 1.5.6.0 -Changelog "Aciklama" -Password <ssh sifresi> [-NoInstall]
+.\release.ps1 -Version 1.5.x.0 -Changelog "Aciklama" -Password <ssh sifresi> [-NoInstall]
 ```
 
-Sırasıyla: csproj'da `AssemblyVersion`/`FileVersion` günceller → kaynağı sunucuya kopyalayıp `build.sh` ile derler → DLL'i `releases/xtream-strm_<sürüm>.zip` olarak paketler, **md5** alır → `manifest.json`'daki `versions` listesinin **başına** yeni kayıt ekler (`sourceUrl` = `raw.githubusercontent.com/sureyyasayin/xtream/main/releases/...`, `checksum` = md5, `targetAbi`, UTC `timestamp`) → `git commit -m "<sürüm>: <changelog>"` ve `git push origin main` → (`-NoInstall` yoksa) Jellyfin'i durdurup DLL + `meta.json`'u `config/jellyfin/data/plugins/Xtream STRM_<sürüm>/` altına kopyalar ve yeniden başlatır.
+- `main` üzerinde, bu bilgisayardaki çalışma kopyasından çalıştırılır. Derler, zip ve `manifest.json` kaydını üretir, push eder; `-NoInstall` yoksa kurup Jellyfin'i yeniden başlatır.
+- Davranış değişikliğinde üçüncü hane, büyük özellikte ikinci hane artar.
+- Changelog tek satır, ASCII, kullanıcının anlayacağı dilde: ne değişti, varsayılan açık mı.
+- `manifest.json` ve `releases/` elle düzenlenmez; md5 tutmazsa Jellyfin kurulumu reddeder.
+- Jellyfin paket sürümü, `targetAbi` ve sunucudaki Jellyfin sürümü aynı olmalıdır (şu an 12.4).
 
-Notlar:
-- Sürüm numarası `1.5.x.0` düzeninde; davranış değişikliğinde üçüncü hane artar, büyük özellikte ikinci.
-- Kod değişikliği önce `claude/*` dalında PR olarak gelir; PR birleşince sürüm `release.ps1` ile **main üzerinde, kullanıcının bilgisayarındaki yerel çalışma kopyasından** çıkarılır (`C:\Users\sayin\Desktop\jellyfin iptv\xtream`). Bulut oturumundan `main`'e push 403 alabilir; yerelden push çalışır.
-- `manifest.json`'u ve `releases/` zip'lerini elle düzenleme; md5 uyuşmazsa Jellyfin kurulumu reddeder.
-- Changelog tek satır, Türkçe karaktersiz, kullanıcının anlayacağı dille: ne değişti, varsayılan açık mı, ayar adı ne.
+## Tasarım ilkeleri
 
-## Sunucu
+- **Her şey eklentinin içinde.** Başka bir bilgisayarda yalnızca Xtream hesabı ve kategoriler girilince her şey çalışmalı. Çözüm kodla ve varsayılan ayarla gelir; sunucuda elle yapılan ayar çözüm sayılmaz. Jellyfin'in bir ayarı gerekiyorsa eklenti kendisi uygular.
+- **Sağlayıcıya istek pahalıdır.** Hesap tek bağlantılı; dakikada yaklaşık 30 istekten sonra boş 404 döner. İstekler `XtreamClient` üzerinden geçer, toplu istek kullanılır. 404'ü "içerik yok" sayma.
+- **Sağlayıcıyla seyrek dene.** Art arda kanal açmak bütün yayınları yaklaşık 10 dakika 403'e düşürür. Kısıt varsa 3 dakikada bir tek istekle bekle.
+- **Canlı yayın sunucudan geçmez**; cihaz doğrudan sağlayıcıdan açar. İstisna https sayfadaki tarayıcıdır. Nedenleri MIMARI.md'de (`LiveDirectPlayMiddleware`, `LiveFallback`).
+- **Kullanıcının dosyasına dokunma.** Silme yalnızca `Manifest`'te kayıtlı dosyalar içindir; aynı adlı klasör varsa atlanır. Sağlayıcıya ulaşılamazsa hiçbir şey silinmez. Kilitli alan ve öğeye yazılmaz.
+- **Emin değilsen kimlik yazma.** Yanlış TMDb eşleşmesi, eşleşme olmamasından kötüdür.
+- **Yeni özellik ayarla kapatılabilir** olur, çoğu varsayılan açıktır. Yeni ayar: `PluginConfiguration.cs` + `configPage.html` (alan, yükleme, kaydetme) + README.
+- **Eski TV tarayıcısı:** web betikleri ES5; CSS'te `:is/:where`, `inset`, `gap`, `aspect-ratio` yok. Her görünümü TV, bilgisayar ve telefonda ayrı dene.
+- Eklenti hiçbir içerik listesi taşımaz ve dağıtmaz; README'deki bu ifadeyi koru.
 
-- Ev sunucusu: `192.168.10.76`, kullanıcı `sureyya`, Docker Compose kökü `/home/sureyya/iptv` (Jellyfin ayarları `config/jellyfin`).
-- Konteynerler: **jellyfin** (linuxserver, `/dev/dri` donanım hızlandırma), **radarr**, **sonarr**, **prowlarr**, **bazarr**, **qbittorrent**, **seerr**, **wud** (What's Up Docker, imaj güncellemelerini izler), ayrıca portainer, heimdall, filebrowser, minidlna.
-- Jellyfin istemcileri: ağırlıkla **LG webOS** uygulaması ve tarayıcı. Özellikler önce LG TV'de düşünülmeli.
-- IPTV (`.strm`) klasörleri ile *arr yığınının indirdiği medya ayrı tutulur; Radarr/Sonarr IPTV klasörlerine yazmaz.
-- **Gece zinciri (TR saati, sunucu saati UTC):** 03:00 WUD imaj güncellemeleri (`wud.watch.digest=true`; Jellyfin yalnızca bildirilir, kendiliğinden güncellenmez — yeni Jellyfin sürümü eklentiyi bozabilir, önce `targetAbi`/paket sürümünü kontrol et) → 04:00 eklenti senkronizasyonu + Jellyfin kütüphane taraması → 05:00 `/home/sureyya/iptv/scripts/gece-guncelle.py` (cron, günlük `scripts/gece-guncelle.log`): Jellyfin'in işi bitene dek bekler, Radarr/Sonarr'daki `iptv` etiketli kayıtları Jellyfin'deki TMDb/TVDB kimliğine göre yeni klasörüne bağlar, yenileri ekler (izlenmeyen), IPTV'den kalkanları kaydından siler (dosya silmez); Seerr'de Jellyfin tam taraması; `backups/seerr_movies.py`. Silme korumalı (çok silme varsa durur; `--max-delete=N`, `--dry-run`). Eklenti klasör adı düzenini değiştirirse bu betiğin sonucunu kontrol et.
-- **İstek ve indirme (kullanıcı kararı, 12.12.2026):** indirme yalnızca Seerr isteğiyle; Radarr/Sonarr profili "HD kota dostu" (720p/1080p, en çok kaynaklı, film ≤ ~3,6 GB / bölüm ≤ ~1,35 GB, en az 3 kaynak). `scripts/istek-yonlendir.py` (cron, 10 sn'de bir) istenen diziyi Xtream klasöründen `/data/indirilen`'e çevirir. `scripts/yer-ac.py` (gece-guncelle.py çağırır) izlenmiş ve Xtream'e gelmiş indirmeyi `media/cop`'a taşır, 7 gün sonra siler; `scripts/yer-ac.json` `"sil": true` (kullanıcı 12.12.2026'da istedi; `false` = yalnızca günlüğe yazar). `/data/indirilen/*` Filmler/Diziler kütüphanelerinin ikinci klasörüdür (aynı dizi tek görünsün); içlerindeki `.klasor` dosyası silinmez, Jellyfin boş klasörü izlemez.
-- Şifreler, API anahtarları ve Xtream hesabı **bu depoya ve bu dosyaya yazılmaz** (`.env` gitignore'da). Gerekirse kullanıcıdan iste.
+### Jellyfin 12 tuzakları
 
-## Belgeler: her zaman güncel
+- Kütüphane taraması sürerken ve boş klasörde dosya izleme çalışmaz; o sırada inen dosya hemen görünmez.
+- Kütüphane klasörleri değişince dizilerin birleşmesi için yeniden başlatma ve ardından yenileme gerekir.
+- Eksik alanlarla sorgulanan öğeyi (`DtoOptions(false)`) kaydetme, sağlayıcı kimlikleri silinir; kaydetmeden önce `GetItemById` ile tam halini al.
+- Kilitli öğenin nfo'su sonradan yeniden okunmaz.
+- `IChannel` yalnızca DI kaydıyla bulunur; öğe biçimi değişince `FormatVersion` artırılır.
+- Compose'ta `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` açılışı bozar, ekleme.
 
-`CLAUDE.md`, `ilerleme.md` ve `README.md` **her değişiklikte ve her sürümde** güncellenir; kod değişikliği belgeleri güncellenmeden bitmiş sayılmaz. Belge güncellemesi aynı PR'da (ya da yayın commit'inde) yer alır.
+## Kullanıcının verdiği kararlar
 
-- **ilerleme.md:** Her yeni sürüm için özet tabloya bir satır ve en üste bir bölüm (ne sorun vardı, ne yapıldı, yeni ayar ve varsayılanı, nasıl test edildi). Sunucuda yapılan eklenti dışı değişiklikler tarihli ayrı bölümde. "Sıradaki / açık işler" listesini güncel tut.
-- **README.md:** Kullanıcının göreceği her davranış ya da ayar değişikliği "Davranış" / "Ayarlar hakkında" bölümüne işlenir; kaldırılan ya da değişen davranışın eski anlatımı silinir. Kullanıcıya yönelik, sade Türkçe.
-- **CLAUDE.md:** Yeni dosya/sınıf eklenince mimari tablosuna, yayın akışı, sunucu, derleme ya da çalışma kuralları değişince ilgili bölüme işlenir. Kullanıcı yeni bir kural ya da tercih söylediğinde buraya yazılır.
-- PR açmadan önce üç dosyayı da gözden geçir; değişiklik gerekmiyorsa PR açıklamasında "belgeler güncel" diye belirt.
+Gerekçe doğmadan yeniden açma; değiştirmek gerekiyorsa nedenini söyleyip sor.
 
-## Çalışma kuralları
+- Filmler, Diziler ve Canlı TV kütüphaneleri eskisi gibi kalır. Xtream kategorileri koleksiyon olarak eklenmez, ayrı "Xtream ..." kutularında gezilir (17.11.2026).
+- İndirme yalnızca Seerr isteğiyle başlar, otomatik indirme yok (08.12.2026).
+- İndirmeler HD ya da Full HD, küçük, çok kaynaklı ve spam'siz olur: Radarr/Sonarr/Seerr profili "HD kota dostu" (film en çok ~3,6 GB, bölüm ~1,35 GB, en az 3 kaynak) (12.12.2026).
+- İzlenen indirme, aynı bölüm Xtream'e gelince kendiliğinden silinir (12.12.2026).
+- İndirilen bölüm ayrı bir yerde değil, aynı dizinin içinde görünür (12.12.2026).
+- İngilizce kalan açıklamalar Türkçeye çevrilir (12.12.2026).
+- Sunucudaki her şey geceleri kendiliğinden güncellenir; Jellyfin hariç (11.12.2026).
 
-- **Her şey eklentinin içinde olmalı (kullanıcı kuralı, 11.12.2026):** Başka bir bilgisayarda Jellyfin kurulup Xtream eklentisi yüklendiğinde, yalnızca Xtream hesabı ve kategoriler girilerek her şey düzgün çalışmalı. Düzeltme kodla ve **varsayılan ayar değeriyle** yapılır; sunucuda elle yapılan ayar (Jellyfin panelinde, `livetv.xml`'de, `encoding.xml`'de, eklenti XML'inde) çözüm sayılmaz. Jellyfin'in kendi ayarına ihtiyaç varsa eklenti onu kendisi uygular (ör. `LiveTunerSettingsService` tuner'ı ayarlar). Testte sunucuda elle bir şey değiştirdiysen, aynısının kodda varsayılan olduğunu doğrula.
-- **Sunucuya kurmadan, Jellyfin'i yeniden başlatmadan, yayın çıkarmadan ya da sunucu ayarını değiştirmeden önce kullanıcıya sor.** Jellyfin yeniden başlayınca izlenen yayın kesilebilir.
-- Dal adı `claude/<kisa-konu>` (ör. `claude/latin-adlar`); commit + PR aç, **birleştirmeden önce sor**. PR açıklaması Türkçe: ne, neden, nasıl test edildi.
-- Aynı anda başka bir oturum aynı depoda çalışıyor olabilir: kendi dalında çalış, `main`'e doğrudan push etme (yayın betiği hariç).
-- **Sağlayıcıyla test ederken seyrek dene:** art arda kanal açma, hızlı HLS geçişleri ya da sunucu yoklaması + istemci bağlantısının çakışması (hesap `max_connections=1`) sağlayıcının tüm yayınları ~10 dk 403 vermesine yol açıyor (11.12.2026'da yaşandı; API çalışmaya devam eder). Hesap durumu: `player_api.php` → `active_cons`. Kısıt varsa 3 dakikada bir tek istekle bekle.
-- **Yalıtılmış kopyada denerken:** `.strm` dosyaları ve `BaseItems.Data` içindeki adresler gerçek sağlayıcıyı (hesap bilgisiyle) taşır; film/dizi açmadan önce ikisini de sahte adrese çevir ve `PlaybackInfo` adresini denetle (12.12.2026'da unutuldu, film gerçek sağlayıcıdan açıldı). `.strm` içeriğini asla ekrana yazdırma.
-- Yanıtlar kısa ve teknik olmayan dille; kullanıcı sonucu ve ne yapması gerektiğini görmek ister.
+## Belgeler
+
+Belge güncellenmeden iş bitmiş sayılmaz; aynı dalda, aynı işte güncellenir.
+
+- `README.md`: eklentiyi kullanan herkes için, sade Türkçe. Yalnızca gerçekten çalışan davranış ve ayarlar; değişenin eski anlatımı silinir.
+- `ilerleme.md`: her sürüm için özet tabloya bir satır ve en üste bir bölüm (sorun, yapılan, ayar, test). Eklenti dışı sunucu değişiklikleri tarihli ayrı bölümde, geri alma yoluyla. "Sıradaki / açık işler" listesi güncel tutulur.
+- `MIMARI.md`: dosya bazında ayrıntı. Yeni dosya eklenince ya da davranış değişince satırı yazılır.
+- `CLAUDE.md`: yalnızca kalıcı gerçekler, kurallar ve kullanıcı kararları. Ortam değişirse ya da kullanıcı yeni bir kural söylerse güncellenir, eskisi silinir. Ayrıntı buraya değil MIMARI.md'ye gider.
