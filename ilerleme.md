@@ -40,6 +40,19 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 12.12.2026 — Sunucu tarafı değişiklikler (eklenti dışı): istek, indirme, yer açma
+
+Kullanıcı isteği: Xtream'de olmayan film/dizi Seerr'den istenince insin, izlensin; Xtream sonradan yayınlayınca indirilen dosya silinsin, yalnızca Xtream bağlantısı kalsın. İndirmeler HD/Full HD, küçük, çok kaynaklı olsun; sahte (spam) dosya inmesin, disk dolmasın.
+
+- **İndirme kuralları (Radarr, Sonarr, Prowlarr):** yeni kalite profili **"HD kota dostu"** (720p ve 1080p eşit grupta, seçimi kaynak sayısı belirler; sonradan daha iyisine yükseltme yok). Boyut sınırı (MB/dk, en az/tercih/en çok): 720p 4/10/22, 1080p 5/15/30; yani 2 saatlik film en çok ~3,6 GB, 45 dakikalık bölüm en çok ~1,35 GB. En az 3 kaynak (Prowlarr + indeksleyiciler), bütün indeksleyiciler aynı öncelikte (25). Çalıştırılabilir/tehlikeli dosya içeren indirme başarısız sayılır; "engelle" sürüm profili 16 sözcüğü reddeder (.exe, .scr, 1xbet, CAMRip, TELESYNC…). Kendiliğinden gelen yeni bölüm 24 saat bekletilir (Xtream önce getirsin); Seerr isteğinin ilk araması beklemez.
+- **qBittorrent:** aynı anda 3 indirme, gönderme sınırı 1 MB/sn, yavaş torrent sırayı tutmaz, önceden yer ayırma yok; 1 dakika sonra paylaşım durur (önceden vardı), Radarr/Sonarr alınca torrent ve kopyası silinir.
+- **Seerr:** iki sunucuda varsayılan profil "HD kota dostu" (önceden "Any"), Sonarr'da yeni sezonlar kendiliğinden izlenmez.
+- **`scripts/istek-yonlendir.py`** (cron, 2 dakikada bir): Xtream'de bir kısmı olan dizi istenince Sonarr kaydı Xtream klasöründe kalıyordu, dosya oraya inerdi. Yeni istekte kaydın klasörü `/data/indirilen/...` olur, `iptv` etiketi kalkar, Xtream'de olan bölümler izlenmez.
+- **`scripts/yer-ac.py`** (gece-guncelle.py'den, Radarr/Sonarr eşitlemesinden sonra): yalnızca Seerr isteğiyle inen, **izlenmiş**, TMDb/TVDB kimliği (dizide sezon + bölüm) Xtream'de olan ve Xtream bağlantısı `ffprobe` ile açılıp süresi tutan dosyayı kaldırır. Dosya `media/cop/` klasörüne gider, 7 gün sonra silinir (`--cop` listeler, `--geri-al <ad>` geri koyar). İzlendi işareti Xtream kopyasına geçer. Biri izliyorsa hiçbir şey yapmaz; gecede en çok 40 bağlantı, 60 dosya. Ayar `scripts/yer-ac.json`: **`"sil": false` = deneme**, günlüğe "silinecekti" yazar, dosyaya dokunmaz.
+- Test: sahte Radarr/Sonarr/Jellyfin/Seerr ile bütün durumlar (izlenmemiş, yarım, ölü bağlantı, yanlış süre, elle konmuş dosya, `S01E1`/`S01E10`, geri alma, 7 gün) geçti. Canlıda: ayarlar geri okundu, Prowlarr eşitlemesinden sonra da duruyor, qBittorrent bağlantı testi tamam, `gece-guncelle.py --dry-run` temiz. İlk gerçek istek (Silo 4. sezon) doğru yönlendirildi. Gerçek bir indirme ve gerçek bir yer açma henüz görülmedi.
+- Yedek: `backups/arr-kural-20261212-1217/` (bütün eski ayarlar, `gece-guncelle.py`, crontab).
+- Bilinen sınır: Seerr, Xtream'de bir kısmı olan sezonu istetmez; yalnızca hiç olmayan sezon istenebilir.
+
 ## 1.5.27.0 — Favori dizilerin yeni bölümleri, son eklenenler, Türkçe açıklamalar
 
 ### Favori dizilerin yeni bölümleri
@@ -352,6 +365,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
+- Yer açma (`yer-ac.py`) deneme modunda. İlk izlenen indirme Xtream'e gelince günlükteki "silinecekti" listesi kullanıcıya gösterilecek; **onaylarsa** `scripts/yer-ac.json` → `"sil": true`.
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
 - 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek.
 - Yeniden bağlanma (1.5.26.0): kullanıcı denedi, yayın kesilmedi (12.12.2026): bilgisayarda DISCOVERY CHANNEL UHD ve VIASAT HISTORY UHD, TV'de (`.ts`) VIASAT HISTORY UHD (7 dk). Gerçek bir sağlayıcı kesintisini karşıladığı henüz ayrıca görülmedi; tarayıcı konsolunda `[Xtream] canli yayin …` satırları yazar. iPhone ve LG TV'de kanal yeniden başlarsa ne olduğu bilinmiyor; şikâyet gelirse bakılacak.
