@@ -396,7 +396,8 @@ public class XtreamSyncTask : IScheduledTask
                 Icon = XtreamClient.Str(el, "stream_icon"),
                 Year = ParseYear(year),
                 Rating = ParseRating(XtreamClient.Str(el, "rating")),
-                Tmdb = tmdb
+                Tmdb = tmdb,
+                Added = ParseUnix(XtreamClient.Str(el, "added"))
             };
             foreach (var catId in SelectedCategories(el, selected))
             {
@@ -958,6 +959,7 @@ public class XtreamSyncTask : IScheduledTask
         // 2) Dizi kunyeleri (yil, tmdb) - yalnizca daha iyi eslesme icin; alinamasa da devam edilir.
         var meta = new Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating)>(StringComparer.OrdinalIgnoreCase);
         var selectedSeries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changed = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var all = await client.GetAsync("get_series", null, ct).ConfigureAwait(false);
@@ -971,6 +973,11 @@ public class XtreamSyncTask : IScheduledTask
                         if (XtreamClient.Str(el, "category_id") is { } catId && selectedIds.Contains(catId))
                         {
                             selectedSeries.Add(name.Trim());
+                        }
+
+                        if (ParseUnix(XtreamClient.Str(el, "last_modified")) is { } at && at > changed.GetValueOrDefault(name.Trim()))
+                        {
+                            changed[name.Trim()] = at;
                         }
 
                         meta.TryAdd(
@@ -1094,7 +1101,8 @@ public class XtreamSyncTask : IScheduledTask
                             Plot = sm.Plot,
                             Year = ParseYear(sm.Year),
                             Rating = ParseRating(sm.Rating),
-                            Tmdb = sm.Tmdb
+                            Tmdb = sm.Tmdb,
+                            Added = changed.TryGetValue(seriesName, out var at) ? at : null
                         };
                     }
 
@@ -1426,6 +1434,9 @@ public class XtreamSyncTask : IScheduledTask
         manifest.LastMessage = message;
         manifest.Save(plugin.ManifestPath);
     }
+
+    private static long? ParseUnix(string? value) =>
+        long.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
 
     private static bool WriteIfChanged(string file, string content)
     {

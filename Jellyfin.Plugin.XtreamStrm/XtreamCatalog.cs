@@ -33,6 +33,9 @@ public sealed class VodItem
 
     public string? Tmdb { get; set; }
 
+    /// <summary>Saglayiciya eklendigi an (Unix saniyesi); bilinmiyorsa bos.</summary>
+    public long? Added { get; set; }
+
     /// <summary>Kutuphanedeki .strm dosyasi (film karti acilsin diye); yoksa bos.</summary>
     public string? Path { get; set; }
 }
@@ -63,6 +66,9 @@ public sealed class CatalogSeries
     public float? Rating { get; set; }
 
     public string? Tmdb { get; set; }
+
+    /// <summary>Saglayicida son degistigi an, yani son bolumun eklenmesi (Unix saniyesi); bilinmiyorsa bos.</summary>
+    public long? Added { get; set; }
 
     /// <summary>Kutuphanedeki dizi klasoru ve dosya adi koku (dizi/bolum karti acilsin diye); yoksa bos.</summary>
     public string? Dir { get; set; }
