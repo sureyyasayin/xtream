@@ -376,7 +376,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ## Sıradaki / açık işler
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026). İlk gerçek silmede günlük ve `media/cop` kontrol edilecek.
-- Açıklama görevi (1.5.28.0): ilk gece günlüğündeki süre ve "sonraki taramaya kalan" sayısına bakılacak.
+- **Açıklama görevi (1.5.28.0) canlıda hâlâ çalışmıyor:** 12.12.2026 18:40 taramasında 0 film/dizi ve 0 bölüm çevrildi, 1248 sn sürdü, kalan 13.320. İngilizce kalanları toplama aşaması (`Groups`) 10 dakikalık sınırı tek başına aşıyor. Yavaş adım bulunacak (toplu sorgu dizi başına ~0,02 sn; şüpheli: dil sorgusu ya da öğe yükleme), süre sınırı toplamayı da kapsayacak, çeviri toplama bitmeden başlayacak.
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
 - 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek.
 - Yeniden bağlanma (1.5.26.0): kullanıcı denedi, yayın kesilmedi (12.12.2026): bilgisayarda DISCOVERY CHANNEL UHD ve VIASAT HISTORY UHD, TV'de (`.ts`) VIASAT HISTORY UHD (7 dk). Gerçek bir sağlayıcı kesintisini karşıladığı henüz ayrıca görülmedi; tarayıcı konsolunda `[Xtream] canli yayin …` satırları yazar. iPhone ve LG TV'de kanal yeniden başlarsa ne olduğu bilinmiyor; şikâyet gelirse bakılacak.
