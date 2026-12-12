@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.29.0 | 12.12.2026 | İngilizce kalan açıklamaların çevrilmesi gerçekten çalışıyor (liste çıkarma 19 dk → 7 sn) |
 | 1.5.28.0 | 12.12.2026 | Açıklama çevirme görevi hızlı ve süre sınırlı; favori yeni bölümler indirilen bölümleri de sayar |
 | 1.5.27.0 | 12.12.2026 | Ana sayfada favori dizilerin yeni bölümleri; listede son eklenen film ve diziler; İngilizce kalan açıklamalar Türkçeye |
 | 1.5.26.0 | 12.12.2026 | Tarayıcıda kesilen canlı yayına kendiliğinden yeniden bağlanma |
@@ -40,6 +41,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.29.0 — Açıklama çevirme görevi gerçekten çalışıyor
+
+- **Sorun:** 1.5.28.0 canlıda hiçbir açıklamayı çevirmedi (12.12.2026 18:40: 0 öğe, 1248 sn, kalan 13.320). Süre sınırı, İngilizce kalanların listesi çıkarılırken doluyordu.
+- **Neden:** bölümler dizi dizi, üst öğeye göre (`AncestorIds`) sorgulanıyordu; bu sorgu canlı boyuttaki veritabanında dizi başına ~0,4 sn (2.793 dizide 19 dk). 1.5.28.0'daki "öğe başına yükleme pahalı" teşhisi asıl neden değildi.
+- **Yapılan:** bütün bölümler tek sorguda alınır (85.793 bölüm, 4 sn, geçici ~150 MB), yalnızca İngilizce olanlar tutulur.
+- **Test:** canlı veritabanının hesap adresleri temizlenmiş tam kopyasında: liste 7 sn; ilk turda 10 dakikada 501 film/dizi ve 7.193 bölüm, ikinci turda 4 dakikada 2.937 bölüm Türkçeye döndü, kalan 0. Sağlayıcı kimlikleri, kilitler ve (afiş dosyaları bağlıyken) görseller değişmedi. Türkçesi hiçbir kaynakta olmayan ~2.700 açıklama İngilizce kalır, 30 günde bir yeniden sorulur.
 
 ## 1.5.28.0 — Açıklama görevi hızlandı; birleşik dizilerde yeni bölümler
 
@@ -376,7 +384,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ## Sıradaki / açık işler
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026). İlk gerçek silmede günlük ve `media/cop` kontrol edilecek.
-- **Açıklama görevi (1.5.28.0) canlıda hâlâ çalışmıyor:** 12.12.2026 18:40 taramasında 0 film/dizi ve 0 bölüm çevrildi, 1248 sn sürdü, kalan 13.320. İngilizce kalanları toplama aşaması (`Groups`) 10 dakikalık sınırı tek başına aşıyor. Yavaş adım bulunacak (toplu sorgu dizi başına ~0,02 sn; şüpheli: dil sorgusu ya da öğe yükleme), süre sınırı toplamayı da kapsayacak, çeviri toplama bitmeden başlayacak.
+- Açıklama görevi (1.5.29.0): canlıdaki ilk taramanın günlüğüne (çevrilen, süre, kalan) bakılacak.
 - Arama, favoriler ve OK basılı tutma (1.5.25.0) gerçek LG TV'de denenecek (özellikle TV'nin ekran klavyesi ve OK tuşunun bırakma olayı).
 - 1.5.25.0 canlı sunucuya kuruldu (12.12.2026); bilgisayar tarayıcısında film sayfası (Recep İvedik, serinin afişleriyle) ve dizi sayfası (Game of Thrones) doğrulandı. TV ve telefonda kullanıcı deneyecek.
 - Yeniden bağlanma (1.5.26.0): kullanıcı denedi, yayın kesilmedi (12.12.2026): bilgisayarda DISCOVERY CHANNEL UHD ve VIASAT HISTORY UHD, TV'de (`.ts`) VIASAT HISTORY UHD (7 dk). Gerçek bir sağlayıcı kesintisini karşıladığı henüz ayrıca görülmedi; tarayıcı konsolunda `[Xtream] canli yayin …` satırları yazar. iPhone ve LG TV'de kanal yeniden başlarsa ne olduğu bilinmiyor; şikâyet gelirse bakılacak.

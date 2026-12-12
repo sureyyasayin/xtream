@@ -166,18 +166,19 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
     /// Eklentinin klasorlerindeki, aciklamasi Ingilizce kalmis ogeler: film ve dizi tek tek, bolumler sezon sezon
     /// (bir istekte sezonun butun bolumleri gelir). Yuz bini askin bolum olabilir; ogeler toplu sorguyla, eksik
     /// alanlarla gelir. Bunlar yalnizca okunur: kaydedilirse eksik alanlar silinir.
+    /// Bolumler dizi dizi sorulmaz: ust ogeye gore sorgu (AncestorIds, Parent) buyuk kutuphanede dizi basina 0,4 sn
+    /// surer (2.800 dizide 19 dk); 86 bin bolumun hepsi tek sorguda 4 sn.
     /// </summary>
     private List<(string? Path, string Language, List<BaseItem> Items)> Groups(Configuration.PluginConfiguration cfg, CancellationToken ct)
     {
         var roots = new[] { cfg.MoviesPath, cfg.SeriesPath }.Where(p => !string.IsNullOrWhiteSpace(p))
             .Select(p => p.TrimEnd('/', '\\') + Path.DirectorySeparatorChar).ToArray();
-        IEnumerable<BaseItem> Query(BaseItemKind type, Guid? parent) => _libraryManager.GetItemList(new InternalItemsQuery
+        IEnumerable<BaseItem> Query(BaseItemKind type, params ItemFields[] fields) => _libraryManager.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = new[] { type },
-            AncestorIds = parent is { } id ? new[] { id } : Array.Empty<Guid>(),
             Recursive = true,
             IsVirtualItem = false,
-            DtoOptions = new DtoOptions(false) { EnableImages = false, EnableUserData = false, Fields = new[] { ItemFields.ProviderIds } }
+            DtoOptions = new DtoOptions(false) { EnableImages = false, EnableUserData = false, Fields = fields }
         }).Where(i => !string.IsNullOrEmpty(i.Path) && Array.Exists(roots, r => i.Path.StartsWith(r, StringComparison.Ordinal)));
 
         var result = new List<(string? Path, string Language, List<BaseItem> Items)>();
@@ -189,27 +190,27 @@ public class LocalTextPostScanTask : ILibraryPostScanTask
             }
         }
 
-        foreach (var movie in Query(BaseItemKind.Movie, null))
+        foreach (var movie in Query(BaseItemKind.Movie, ItemFields.ProviderIds))
         {
             AddTitle(movie, "movie");
         }
 
-        var series = Query(BaseItemKind.Series, null).ToList();
+        var series = Query(BaseItemKind.Series, ItemFields.ProviderIds).ToList();
         series.ForEach(s => AddTitle(s, "tv"));
+        ct.ThrowIfCancellationRequested();
+        var english = Query(BaseItemKind.Episode).OfType<Episode>().Where(e => !e.IsLocked && IsEnglish(e.Overview)).ToLookup(e => e.SeriesId);
         foreach (var s in series)
         {
-            ct.ThrowIfCancellationRequested();
-            var english = Query(BaseItemKind.Episode, s.Id).Where(e => !e.IsLocked && IsEnglish(e.Overview)).ToList();
-            if (english.Count == 0 || Language(s) is not { } language)
+            if (!english.Contains(s.Id) || Language(s) is not { } language)
             {
                 continue;
             }
 
             var id = TmdbId(s);
-            result.AddRange(english.GroupBy(e => e.ParentIndexNumber).Select(g => (
+            result.AddRange(english[s.Id].GroupBy(e => e.ParentIndexNumber).Select(g => (
                 id != null && g.Key is { } season ? "tv/" + id + "/season/" + season.ToString(CultureInfo.InvariantCulture) : null,
                 language,
-                g.ToList())));
+                g.Cast<BaseItem>().ToList())));
         }
 
         return result;
