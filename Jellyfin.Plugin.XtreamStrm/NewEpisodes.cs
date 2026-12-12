@@ -37,9 +37,30 @@ internal sealed record NewEpisodes(BaseItem Series, Episode Next, int Count, lon
             .SelectMany(c => c.Series).Where(s => s.Dir != null).ToLookup(s => s.Dir!, StringComparer.Ordinal);
         foreach (var series in favorites)
         {
-            var provider = catalog[series.Path ?? string.Empty].ToList();
+            // Jellyfin ayni diziyi farkli klasorlerden birlestirebilir (Xtream + kullanicinin indirdigi bolumler);
+            // bolumler bu yuzden klasorden degil, dizinin ortak anahtarindan alinir.
+            var query = new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = new[] { BaseItemKind.Episode },
+                Recursive = true,
+                IsVirtualItem = false,
+                IsPlayed = false,
+                DtoOptions = plain
+            };
+            if (string.IsNullOrEmpty(series.PresentationUniqueKey))
+            {
+                query.AncestorIds = new[] { series.Id };
+            }
+            else
+            {
+                query.SeriesPresentationUniqueKey = series.PresentationUniqueKey;
+            }
+
+            var episodes = libraryManager.GetItemList(query).OfType<Episode>().Where(e => !string.IsNullOrEmpty(e.Path)).ToList();
+            var folders = episodes.Select(e => SeriesFolder(e.Path)).Append(series.Path ?? string.Empty).Distinct(StringComparer.Ordinal)
+                .Where(catalog.Contains).ToHashSet(StringComparer.Ordinal);
             var dates = new Dictionary<string, long>(StringComparer.Ordinal);
-            foreach (var s in provider)
+            foreach (var s in folders.SelectMany(f => catalog[f]))
             {
                 foreach (var e in s.Episodes.Where(e => e.Added >= since.ToUnixTimeSeconds()))
                 {
@@ -50,40 +71,21 @@ internal sealed record NewEpisodes(BaseItem Series, Episode Next, int Count, lon
                 }
             }
 
-            if (provider.Count > 0 && dates.Count == 0)
-            {
-                continue;
-            }
-
             var fresh = new List<(Episode Item, long Added)>();
-            foreach (var item in libraryManager.GetItemList(new InternalItemsQuery(user)
+            foreach (var episode in episodes)
             {
-                AncestorIds = new[] { series.Id },
-                IncludeItemTypes = new[] { BaseItemKind.Episode },
-                Recursive = true,
-                IsVirtualItem = false,
-                IsPlayed = false,
-                DtoOptions = plain
-            }))
-            {
-                if (item is not Episode episode || string.IsNullOrEmpty(episode.Path))
-                {
-                    continue;
-                }
-
-                if (provider.Count == 0)
-                {
-                    if (episode.DateCreated >= since.UtcDateTime)
-                    {
-                        fresh.Add((episode, new DateTimeOffset(DateTime.SpecifyKind(episode.DateCreated, DateTimeKind.Utc)).ToUnixTimeSeconds()));
-                    }
-                }
-                else if (dates.TryGetValue(episode.Path, out var at))
+                if (dates.TryGetValue(episode.Path, out var at))
                 {
                     fresh.Add((episode, at));
                 }
+                else if (!folders.Contains(SeriesFolder(episode.Path)) && episode.DateCreated >= since.UtcDateTime)
+                {
+                    fresh.Add((episode, new DateTimeOffset(DateTime.SpecifyKind(episode.DateCreated, DateTimeKind.Utc)).ToUnixTimeSeconds()));
+                }
             }
 
+            // Ayni bolum hem Xtream'de hem indirilmis olabilir; bir kez sayilir.
+            fresh = fresh.GroupBy(f => f.Item.IndexNumber is { } n ? (f.Item.ParentIndexNumber + "x" + n) : f.Item.Path).Select(g => g.First()).ToList();
             if (fresh.Count > 0)
             {
                 var next = fresh.OrderBy(f => f.Item.ParentIndexNumber ?? int.MaxValue).ThenBy(f => f.Item.IndexNumber ?? int.MaxValue).First().Item;
@@ -93,4 +95,7 @@ internal sealed record NewEpisodes(BaseItem Series, Episode Next, int Count, lon
 
         return result.OrderByDescending(n => n.Added).ToList();
     }
+
+    /// <summary>Bolum dosyasinin dizi klasoru (dizi/sezon/dosya).</summary>
+    private static string SeriesFolder(string path) => Path.GetDirectoryName(Path.GetDirectoryName(path)) ?? string.Empty;
 }
