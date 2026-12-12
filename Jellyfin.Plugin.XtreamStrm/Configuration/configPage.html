@@ -125,6 +125,13 @@
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">TV'de canlı kanal izlerken Sol ok, film ya da dizi izlerken Yukarı ok (alt çubuk kapalıyken) listeyi açar; Sarı tuş hepsinde açar. Bilgisayarda S tuşu açar. İkisinde de işaretçiyi (fareyi) oynatınca, telefon ve tablette ekrana dokununca sol kenarda çıkan düğmeye basabilirsiniz. Jellyfin Android uygulamasında canlı kanallarda ayarsız çalışır; film ve dizide uygulamanın istemci ayarlarından oynatıcı türü "Web oynatıcı" seçilirse görünür. Önce Xtream kategorisi, sonra kanal ya da film seçilir; dizide sezonlar ve bölümler gelir. OK açar, Geri kapatır. Listenin başında arama, favoriler, son izlenenler ve (film ve dizide) bu hafta eklenenler durur; favoriye eklemek için kalbe basın, kumandada OK tuşunu basılı tutun ya da Yeşil tuşa basın.</div>
 
+                <h3>Film ve dizi sayfası</h3>
+                <label class="checkboxContainer">
+                    <input id="xsDetailInfo" type="checkbox" is="emby-checkbox" />
+                    <span>Ek bilgiler ve serinin filmleri</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Film ya da dizi sayfasına durum, vizyon ve dijital yayın tarihleri, bütçe, hasılat, ülke, dil, yapımcı, dizide kanal ve sonraki bölüm, Türkiye'de yayınlandığı yerler ve serinin diğer filmleri eklenir. Bilgiler TMDb'den alınır.</div>
+
                 <h3>Tema</h3>
                 <label class="checkboxContainer">
                     <input id="xsThemes" type="checkbox" is="emby-checkbox" />
@@ -214,6 +221,10 @@
                     <span>Filmleri yalnızca TMDb'de emin olunan kayda bağla: ad ve yıl tutmazsa kimlik yazma, film sağlayıcının adı ve afişiyle görünsün (alakasız bir filme bağlanmaz)</span>
                 </label>
                 <label class="checkboxContainer">
+                    <input id="xsProviderInfo" type="checkbox" is="emby-checkbox" />
+                    <span>TMDb'de bilgisi olmayan film ve dizilerde sağlayıcının verdiği özet, tür, oyuncu, yönetmen, fragman ve resimleri kullan (film bilgileri her gece en fazla 400 film için alınır)</span>
+                </label>
+                <label class="checkboxContainer">
                     <input id="xsFixGlued" type="checkbox" is="emby-checkbox" />
                     <span>Sağlayıcıda boşluksuz bitişik yazılmış adları (ör. "AfterTruthDisinformationandtheCostofFakeNews", yılı bitişik "Rio2011") düzelt: doğru ad ve TMDb kimliği Xtream film künyesinden alınır</span>
                 </label>
@@ -300,6 +311,8 @@
                     $(page, '#xsSplitSearch').checked = c.SplitTitleSearch !== false;
                     $(page, '#xsStrictSeries').checked = c.StrictSeriesMatch !== false;
                     $(page, '#xsStrictMovies').checked = c.StrictMovieMatch !== false;
+                    $(page, '#xsProviderInfo').checked = c.ProviderInfo !== false;
+                    $(page, '#xsDetailInfo').checked = c.DetailInfo !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
                     $(page, '#xsScan').checked = !!c.ScanLibraryAfterSync;
@@ -349,6 +362,8 @@
                     c.SplitTitleSearch = $(page, '#xsSplitSearch').checked;
                     c.StrictSeriesMatch = $(page, '#xsStrictSeries').checked;
                     c.StrictMovieMatch = $(page, '#xsStrictMovies').checked;
+                    c.ProviderInfo = $(page, '#xsProviderInfo').checked;
+                    c.DetailInfo = $(page, '#xsDetailInfo').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;
                     c.ScanLibraryAfterSync = $(page, '#xsScan').checked;

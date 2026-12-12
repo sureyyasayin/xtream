@@ -35,6 +35,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>"Xtream Diziler" kutusunun katalogu.</summary>
     public string SeriesCatalogPath => Path.Combine(DataFolderPath, "series-catalog.json");
 
+    /// <summary>Filmlerin saglayicidan alinan kunyeleri (TMDb'de bilgisi olmayanlar).</summary>
+    public string VodInfoPath => Path.Combine(DataFolderPath, "vod-info.json");
+
     /// <summary>Canli TV kategorileri ve numara araliklari (kumanda betigi icin).</summary>
     public string LiveCategoriesPath => Path.Combine(DataFolderPath, "live-categories.json");
 

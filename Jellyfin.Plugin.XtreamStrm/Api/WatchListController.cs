@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
@@ -31,11 +29,6 @@ public class WatchListController : ControllerBase
     private const int RecentCount = 30;
     private const int FindCount = 100;
 
-    /// <summary>Yol -> kutuphane kimligi ve aranacak adlar; binlerce filmde tek tek sorulmasin diye saklanir.</summary>
-    private static readonly Dictionary<BaseItemKind, LibraryIndex> Indexes = new();
-    private static readonly object IndexLock = new();
-    private static readonly TimeSpan IndexAge = TimeSpan.FromMinutes(10);
-
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
     private readonly IDtoService _dtoService;
@@ -55,7 +48,7 @@ public class WatchListController : ControllerBase
     {
         var path = playing is { } id && id != Guid.Empty ? _libraryManager.GetItemById(id)?.Path : null;
         var list = new List<object>();
-        if (CurrentUser() is { } user)
+        if (RequestUser.Of(this, _userManager) is { } user)
         {
             var type = TypeOf(kind);
             list.Add(new { key = FavoritesKey, name = "Favoriler", count = Favorites(type, user).Count, here = false });
@@ -83,7 +76,7 @@ public class WatchListController : ControllerBase
     [HttpGet("{kind}/{key}")]
     public ActionResult GetItems(string kind, string key, [FromQuery] string? q)
     {
-        var user = CurrentUser();
+        var user = RequestUser.Of(this, _userManager);
         if (user == null)
         {
             return Ok(Array.Empty<object>());
@@ -148,7 +141,7 @@ public class WatchListController : ControllerBase
 
     private IEnumerable<Guid> ByPath(BaseItemKind type, IEnumerable<string>? paths)
     {
-        var map = Index(type).Map;
+        var map = LibraryIndex.Get(_libraryManager, type).Map;
         return (paths ?? Array.Empty<string>()).Where(map.ContainsKey).Select(p => map[p]);
     }
 
@@ -199,7 +192,7 @@ public class WatchListController : ControllerBase
     /// <summary>Ada gore arama: butun sozcukler gecmeli; adi boyle baslayanlar once.</summary>
     private IEnumerable<Guid> Find(BaseItemKind type, string? q)
     {
-        var text = Fold(q);
+        var text = LibraryIndex.Fold(q);
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0)
         {
@@ -208,7 +201,7 @@ public class WatchListController : ControllerBase
 
         text = string.Join(' ', words);
         var tight = text.Replace(" ", string.Empty, StringComparison.Ordinal);
-        return Index(type).Names
+        return LibraryIndex.Get(_libraryManager, type).Names
             .Where(n => words.All(w => n.Text.Contains(w, StringComparison.Ordinal))
                 || n.Text.Replace(" ", string.Empty, StringComparison.Ordinal).Contains(tight, StringComparison.Ordinal))
             .OrderBy(n => n.Name == text ? 0 : n.Text.StartsWith(text, StringComparison.Ordinal) ? 1
@@ -216,21 +209,6 @@ public class WatchListController : ControllerBase
             .ThenBy(n => n.Text, StringComparer.Ordinal)
             .Take(FindCount)
             .Select(n => n.Id);
-    }
-
-    /// <summary>Buyuk/kucuk harf, Turkce harf ve aksan farki olmadan karsilastirmak icin sade metin.</summary>
-    private static string Fold(string? value)
-    {
-        var sb = new StringBuilder();
-        foreach (var c in (value ?? string.Empty).Replace('İ', 'i').Replace('I', 'i').Replace('ı', 'i').ToLowerInvariant().Normalize(NormalizationForm.FormD))
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(c);
-            }
-        }
-
-        return sb.ToString();
     }
 
     private static bool IsSeries(string kind) => string.Equals(kind, "series", StringComparison.OrdinalIgnoreCase);
@@ -246,54 +224,5 @@ public class WatchListController : ControllerBase
             : CatalogStore.Load<VodCatalog>(CatalogPath(kind)).Categories
                 .Select(c => (c.Name, Paths: c.Items.Where(m => m.Path != null).Select(m => m.Path!).Distinct().ToList()));
         return all.Where(c => c.Paths.Count > 0).ToList();
-    }
-
-    private LibraryIndex Index(BaseItemKind type)
-    {
-        var stamp = CatalogStore.Stamp(CatalogPath(type == BaseItemKind.Series ? "series" : "movies"));
-        lock (IndexLock)
-        {
-            if (Indexes.TryGetValue(type, out var c) && c.Stamp == stamp && DateTime.UtcNow - c.At < IndexAge)
-            {
-                return c;
-            }
-
-            var map = new Dictionary<string, Guid>(StringComparer.Ordinal);
-            var names = new List<(Guid Id, string Name, string Text)>();
-            foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { type },
-                Recursive = true,
-                DtoOptions = new DtoOptions(false) { EnableImages = false, EnableUserData = false }
-            }))
-            {
-                if (!string.IsNullOrEmpty(item.Path))
-                {
-                    map[item.Path] = item.Id;
-                }
-
-                var name = Fold(item.Name);
-                var original = Fold(item.OriginalTitle);
-                names.Add((item.Id, name, original.Length == 0 || original == name ? name : name + " " + original));
-            }
-
-            return Indexes[type] = new LibraryIndex(DateTime.UtcNow, stamp, map, names);
-        }
-    }
-
-    private sealed record LibraryIndex(DateTime At, DateTime Stamp, Dictionary<string, Guid> Map, List<(Guid Id, string Name, string Text)> Names);
-
-    private User? CurrentUser()
-    {
-        var claim = User.FindFirst("Jellyfin-UserId")?.Value;
-        if (Guid.TryParse(claim, CultureInfo.InvariantCulture, out var id) && id != Guid.Empty)
-        {
-            return _userManager.GetUserById(id);
-        }
-
-        // API anahtari (yonetici) bir kullaniciya bagli degildir; kullanici adreste verilebilir.
-        return Guid.TryParse(Request.Query["userId"], CultureInfo.InvariantCulture, out id) && id != Guid.Empty
-            ? _userManager.GetUserById(id)
-            : null;
     }
 }

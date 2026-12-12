@@ -150,10 +150,13 @@ public sealed partial class TmdbTitles
         var query = TrailingYear().Replace(name, string.Empty).Trim();
         var q = Fold(query);
         var y = int.TryParse(Naming.NormalizeYear(year), NumberStyles.Integer, CultureInfo.InvariantCulture, out var yy) ? yy : (int?)null;
-        if (q.Count(char.IsLetter) < 2)
+        if (q.Length == 0)
         {
             return (true, null);
         }
+
+        // "120", "2:22" gibi adlar aranmaz; yalnizca saglayicinin kimligi ad ve yil birebir tutuyorsa kabul edilir.
+        var digits = q.Count(char.IsLetter) < 2;
 
         const string Extra = "&append_to_response=translations,alternative_titles";
         if (long.TryParse(providerId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
@@ -162,6 +165,12 @@ public sealed partial class TmdbTitles
             if (Failed)
             {
                 return (false, null);
+            }
+
+            if (digits)
+            {
+                return (true, rec is { } n && y != null && RecordYear(n, tv) == y && NamesMatch(AllNames(n, tv), q, true)
+                    ? pid.ToString(CultureInfo.InvariantCulture) : null);
             }
 
             if (rec is { } r && YearOk(r, tv, y, true))
@@ -177,6 +186,11 @@ public sealed partial class TmdbTitles
                     return (true, pid.ToString(CultureInfo.InvariantCulture));
                 }
             }
+        }
+
+        if (digits)
+        {
+            return (true, null);
         }
 
         var seen = new HashSet<long>();
@@ -523,7 +537,7 @@ public sealed partial class TmdbTitles
     /// Jellyfin'in TMDb eklentisindeki anahtar: kullanicinin kendi anahtari, yoksa Jellyfin'in yerlesik anahtari.
     /// Bu depoya anahtar yazilmaz; bulunamazsa TMDb kullanilmaz.
     /// </summary>
-    private static string? ResolveApiKey()
+    internal static string? ResolveApiKey()
     {
         try
         {

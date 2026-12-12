@@ -61,6 +61,9 @@ public sealed class CatalogSeries
 
     public string? Plot { get; set; }
 
+    /// <summary>Saglayicinin verdigi diger bilgiler (tur, oyuncular, yonetmen, arka plan, fragman...).</summary>
+    public ProviderInfo? Info { get; set; }
+
     public int? Year { get; set; }
 
     public float? Rating { get; set; }
@@ -82,6 +85,12 @@ public sealed class CatalogSeries
         Dir == null || Base == null
             ? null
             : System.IO.Path.Combine(Dir, $"Season {season:00}", $"{Base} S{season:00}E{episode:00}.strm");
+}
+
+/// <summary>Filmlerin saglayicidan alinan kunyeleri: stream_id -> kunye.</summary>
+public sealed class VodInfoStore
+{
+    public Dictionary<string, ProviderInfo> Items { get; set; } = new();
 }
 
 public sealed class EpisodeItem

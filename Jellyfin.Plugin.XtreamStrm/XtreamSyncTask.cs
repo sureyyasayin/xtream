@@ -104,6 +104,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         var run = new RunState(manifest);
+        var firstRun = manifest.LastRun == null;
         var complete = true;
         string? error = null;
 
@@ -193,6 +194,12 @@ public class XtreamSyncTask : IScheduledTask
 
         SaveManifest(plugin, manifest, run, complete, cleanup, message);
         _logger.LogInformation("Xtream STRM: {Message}", message);
+
+        // Ilk senkronizasyonda yapilmaz: kutuphane beklemeden dolsun, kunyeler sonraki gecelerde alinir.
+        if (complete && !firstRun)
+        {
+            await FetchMovieInfoAsync(client, plugin, run, progress, cancellationToken).ConfigureAwait(false);
+        }
 
         if (cfg.ScanLibraryAfterSync && (run.Written > 0 || run.Deleted > 0))
         {
@@ -331,6 +338,8 @@ public class XtreamSyncTask : IScheduledTask
 
         progress.Report(5);
         var fixes = Naming.ParseFixes(cfg.TitleFixes);
+        var infos = cfg.ProviderInfo ? CatalogStore.Load<VodInfoStore>(Plugin.Instance!.VodInfoPath).Items : new Dictionary<string, ProviderInfo>();
+        var lacking = cfg.ProviderInfo ? MoviesWithoutOverview() : new HashSet<string>();
         var selected = new HashSet<string>(cfg.MovieCategoryIds, StringComparer.Ordinal);
         var vod = new Dictionary<string, VodCategory>(StringComparer.Ordinal);
         var total = Math.Max(1, doc.RootElement.GetArrayLength());
@@ -360,6 +369,14 @@ public class XtreamSyncTask : IScheduledTask
             var year = XtreamClient.Str(el, "year");
             var tmdb = XtreamClient.Str(el, "tmdb") ?? XtreamClient.Str(el, "tmdb_id");
             string? imdb = null;
+
+            // Listede kimlik yoksa filmin kunyesindeki kimlik denetlenir (daha once alindiysa).
+            var info = infos.GetValueOrDefault(id);
+            if (info?.Tmdb != null && !(long.TryParse(tmdb, out var listed) && listed > 0))
+            {
+                tmdb = info.Tmdb;
+                year ??= info.Released;
+            }
 
             // Elle duzeltme ya da bosluksuz bitisik ad (or. "AfterTruthDisinformationandtheCostofFakeNews"):
             // Jellyfin bu adla eslestiremez; dogru ad ve TMDb/IMDb kimligi klasor adina yazilir.
@@ -472,8 +489,20 @@ public class XtreamSyncTask : IScheduledTask
             // TMDb'de emin olunan eslesme yok: Jellyfin'in kendi aramasi da kapatilir (alakasiz filme baglanmasin).
             if (strict && tmdb == null)
             {
-                WriteLockedNfo(Path.Combine(dir, baseName + ".nfo"), false, displayName ?? Naming.Build(name, null, null, cfg.StripPrefixes).Base,
-                    year, null, XtreamClient.Str(el, "rating"), XtreamClient.Str(el, "stream_icon"), run);
+                var nfo = Path.Combine(dir, baseName + ".nfo");
+                var title = displayName ?? Naming.Build(name, null, null, cfg.StripPrefixes).Base;
+                var (nfoYear, rating, icon) = (year, XtreamClient.Str(el, "rating"), XtreamClient.Str(el, "stream_icon"));
+                void Write(ProviderInfo? p) => WriteLockedNfo(nfo, false, title, nfoYear, rating, icon, p, run);
+                Write(info);
+                if (cfg.ProviderInfo && NeedsInfo(info))
+                {
+                    run.InfoWanted.Insert(run.InfoFirst++, (id, Write));
+                }
+            }
+            else if (lacking.Contains(file) && NeedsInfo(info))
+            {
+                // TMDb'de var ama ozeti yok: kunye alinir, taramadan sonra ProviderInfoPostScanTask yazar.
+                run.InfoWanted.Add((id, null));
             }
 
             run.Movies++;
@@ -495,6 +524,85 @@ public class XtreamSyncTask : IScheduledTask
 
             CatalogStore.Save(Plugin.Instance!.VodCatalogPath, catalog);
         }
+    }
+
+    /// <summary>Bir senkronizasyonda en fazla bu kadar film kunyesi alinir (2,5 sn arayla ~17 dk); kalanlar sonraki gecelere kalir.</summary>
+    private const int MaxInfoLookups = 400;
+
+    /// <summary>Saglayicida bos cikan kunye bu kadar gun sonra yeniden sorulur.</summary>
+    private const int EmptyInfoRecheckDays = 60;
+
+    private static bool NeedsInfo(ProviderInfo? info) =>
+        info == null || (!info.HasText() && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - info.At > EmptyInfoRecheckDays * 86400L);
+
+    /// <summary>Kutuphanede ozeti olmayan filmlerin yollari.</summary>
+    private HashSet<string> MoviesWithoutOverview() =>
+        _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Movie },
+            Recursive = true,
+            DtoOptions = new MediaBrowser.Controller.Dto.DtoOptions(false) { EnableImages = false, EnableUserData = false }
+        }).Where(i => string.IsNullOrWhiteSpace(i.Overview) && !string.IsNullOrEmpty(i.Path)).Select(i => i.Path).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Jellyfin'de bilgisi olmayan filmlerin saglayicidaki kunyesi (get_vod_info): ozet, tur, oyuncular, yonetmen,
+    /// fragman, arka plan, sure. Film basina bir istek oldugu icin gecede sinirli sayida ve bir kez alinir; kalici olarak
+    /// vod-info.json'da durur. TMDb'de karsiligi olmayan filmin nfo'su hemen yeniden yazilir.
+    /// </summary>
+    private async Task FetchMovieInfoAsync(XtreamClient client, Plugin plugin, RunState run, IProgress<double> progress, CancellationToken ct)
+    {
+        if (run.InfoWanted.Count == 0)
+        {
+            return;
+        }
+
+        var items = new Dictionary<string, ProviderInfo>(CatalogStore.Load<VodInfoStore>(plugin.VodInfoPath).Items);
+        var wanted = run.InfoWanted.Take(MaxInfoLookups).ToList();
+        var (asked, filled, failures) = (0, 0, 0);
+        try
+        {
+            foreach (var (id, write) in wanted)
+            {
+                // Ust uste hata: saglayici yorulmasin, kalanlar sonraki geceye.
+                if (client.Blocked || failures >= 3)
+                {
+                    break;
+                }
+
+                progress.Report(96 + (4.0 * asked++ / wanted.Count));
+                try
+                {
+                    using var doc = await client.GetAsync("get_vod_info", "&vod_id=" + Uri.EscapeDataString(id), ct).ConfigureAwait(false);
+                    var info = doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("info", out var i) && i.ValueKind == JsonValueKind.Object
+                        ? ProviderInfo.From(i)
+                        : new ProviderInfo();
+                    info.At = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    items[id] = info;
+                    failures = 0;
+                    if (info.HasText())
+                    {
+                        filled++;
+                    }
+
+                    write?.Invoke(info);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failures++;
+                    _logger.LogDebug("Xtream STRM: {Id} icin film kunyesi alinamadi: {Error}", id, ex.Message);
+                }
+            }
+        }
+        finally
+        {
+            CatalogStore.Save(plugin.VodInfoPath, new VodInfoStore { Items = items });
+        }
+
+        _logger.LogInformation(
+            "Xtream STRM: TMDb'de bilgisi olmayan {Asked} filmin kunyesi saglayicidan alindi ({Filled} tanesinde ozet/oyuncu var), kalan: {Left}",
+            asked,
+            filled,
+            run.InfoWanted.Count - asked);
     }
 
     /// <summary>
@@ -717,9 +825,9 @@ public class XtreamSyncTask : IScheduledTask
     }
 
     /// <summary>Eklentinin yazdigi tvshow.nfo'yu taniyan isaret (temizlikte yalnizca bunlar silinir).</summary>
-    private const string NfoMarker = "<!-- Xtream STRM: TMDb'de emin olunan eslesme yok -->";
+    internal const string NfoMarker = "<!-- Xtream STRM: TMDb'de emin olunan eslesme yok -->";
 
-    private const string NfoName = "tvshow.nfo";
+    internal const string NfoName = "tvshow.nfo";
 
     /// <summary>Bir senkronizasyonda en fazla bu kadar icerik TMDb'de denetlenir (kalanlar sonraki gecelere kalir).</summary>
     private const int MaxMatchChecks = 4000;
@@ -733,7 +841,7 @@ public class XtreamSyncTask : IScheduledTask
     /// </summary>
     private async Task MatchSeriesAsync(
         HashSet<string> names,
-        Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating)> meta,
+        Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating, ProviderInfo? Info)> meta,
         Dictionary<string, Naming.TitleFix> fixes,
         PluginConfiguration cfg,
         Dictionary<string, string?> matches,
@@ -867,10 +975,11 @@ public class XtreamSyncTask : IScheduledTask
 
     /// <summary>
     /// TMDb'de karsiligi bulunamayan dizi (dir/tvshow.nfo) ya da film (film.strm yanina film.nfo) icin kilitli nfo:
-    /// Jellyfin internetten bilgi aramaz (alakasiz kayda baglanmaz); ad, yil, aciklama ve afis saglayicidan gelir.
+    /// Jellyfin internetten bilgi aramaz (alakasiz kayda baglanmaz); ad, yil, aciklama, tur, oyuncular, yonetmen, ulke,
+    /// fragman, sure, afis ve arka plan saglayicidan gelir.
     /// Kullanicinin ya da Jellyfin'in yazdigi nfo'ya (eklenti isareti yoksa) dokunulmaz.
     /// </summary>
-    private void WriteLockedNfo(string file, bool tv, string title, string? year, string? plot, string? rating, string? cover, RunState run)
+    private void WriteLockedNfo(string file, bool tv, string title, string? year, string? rating, string? cover, ProviderInfo? info, RunState run)
     {
         try
         {
@@ -886,29 +995,66 @@ public class XtreamSyncTask : IScheduledTask
             sb.Append(NfoMarker).Append('\n');
             sb.Append('<').Append(root).Append(">\n");
             sb.Append("  <title>").Append(X(title)).Append("</title>\n");
-            if (!string.IsNullOrWhiteSpace(plot))
+            void Add(string tag, string? value)
             {
-                sb.Append("  <plot>").Append(X(plot)).Append("</plot>\n");
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    sb.Append("  <").Append(tag).Append('>').Append(X(value)).Append("</").Append(tag).Append(">\n");
+                }
             }
 
+            Add("plot", info?.Plot);
             if (ParseYear(year) is { } y)
             {
                 sb.Append("  <year>").Append(y.ToString(CultureInfo.InvariantCulture)).Append("</year>\n");
             }
 
-            if (ParseRating(rating) is { } r)
+            if ((ParseRating(rating) ?? info?.Rating) is { } r)
             {
                 sb.Append("  <rating>").Append(r.ToString("0.#", CultureInfo.InvariantCulture)).Append("</rating>\n");
             }
 
-            if (Uri.TryCreate(cover?.Trim(), UriKind.Absolute, out var img) && (img.Scheme == Uri.UriSchemeHttp || img.Scheme == Uri.UriSchemeHttps))
+            Add("premiered", info?.Released);
+            Add("runtime", info?.Minutes?.ToString(CultureInfo.InvariantCulture));
+            Add("country", info?.Country);
+            foreach (var genre in info?.Genres ?? new List<string>())
             {
-                sb.Append("  <thumb aspect=\"poster\">").Append(X(img.ToString())).Append("</thumb>\n");
+                Add("genre", genre);
+            }
+
+            foreach (var director in info?.Directors ?? new List<string>())
+            {
+                Add("director", director);
+            }
+
+            foreach (var actor in info?.Cast ?? new List<string>())
+            {
+                sb.Append("  <actor><name>").Append(X(actor)).Append("</name><type>Actor</type></actor>\n");
+            }
+
+            if (info?.Trailer != null)
+            {
+                Add("trailer", "https://www.youtube.com/watch?v=" + info.Trailer);
+            }
+
+            if ((Uri.TryCreate(cover?.Trim(), UriKind.Absolute, out var img) && (img.Scheme == Uri.UriSchemeHttp || img.Scheme == Uri.UriSchemeHttps)
+                    ? img.ToString() : info?.Poster) is { } poster)
+            {
+                sb.Append("  <thumb aspect=\"poster\">").Append(X(poster)).Append("</thumb>\n");
+            }
+
+            if (info?.Backdrop != null)
+            {
+                sb.Append("  <fanart><thumb>").Append(X(info.Backdrop)).Append("</thumb></fanart>\n");
             }
 
             sb.Append("  <lockdata>true</lockdata>\n");
             sb.Append("</").Append(root).Append('>');
-            WriteIfChanged(file, sb.ToString());
+            if (WriteIfChanged(file, sb.ToString()))
+            {
+                run.Written++; // tarama baslasin: ProviderInfoPostScanTask yeni bilgiyi okutur
+            }
+
             run.Desired.Add(file);
         }
         catch (Exception ex)
@@ -957,7 +1103,7 @@ public class XtreamSyncTask : IScheduledTask
         }
 
         // 2) Dizi kunyeleri (yil, tmdb) - yalnizca daha iyi eslesme icin; alinamasa da devam edilir.
-        var meta = new Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating)>(StringComparer.OrdinalIgnoreCase);
+        var meta = new Dictionary<string, (string? Year, string? Tmdb, string? Cover, string? Plot, string? Rating, ProviderInfo? Info)>(StringComparer.OrdinalIgnoreCase);
         var selectedSeries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changed = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         try
@@ -986,7 +1132,8 @@ public class XtreamSyncTask : IScheduledTask
                              XtreamClient.Str(el, "tmdb") ?? XtreamClient.Str(el, "tmdb_id"),
                              XtreamClient.Str(el, "cover"),
                              XtreamClient.Str(el, "plot"),
-                             XtreamClient.Str(el, "rating")));
+                             XtreamClient.Str(el, "rating"),
+                             cfg.ProviderInfo ? ProviderInfo.From(el) : null));
                     }
                 }
             }
@@ -1099,6 +1246,7 @@ public class XtreamSyncTask : IScheduledTask
                             Name = Naming.Build(SeriesDisplayName(seriesName, fixes, cfg, ref sm.Tmdb).Name, sm.Year, null, cfg.StripPrefixes).Base,
                             Cover = sm.Cover ?? logo,
                             Plot = sm.Plot,
+                            Info = sm.Info,
                             Year = ParseYear(sm.Year),
                             Rating = ParseRating(sm.Rating),
                             Tmdb = sm.Tmdb,
@@ -1161,7 +1309,7 @@ public class XtreamSyncTask : IScheduledTask
                             // TMDb'de emin olunan eslesme yok: Jellyfin'in kendi aramasi da kapatilir (yanlis diziye baglanmasin).
                             if (info.Tmdb == null && imdb == null)
                             {
-                                WriteLockedNfo(Path.Combine(dir, NfoName), true, displayTitle, info.Year, info.Plot, info.Rating, info.Cover, run);
+                                WriteLockedNfo(Path.Combine(dir, NfoName), true, displayTitle, info.Year, info.Rating, info.Cover, info.Info ?? new ProviderInfo { Plot = info.Plot }, run);
                             }
                         }
                     }
@@ -1502,6 +1650,11 @@ public class XtreamSyncTask : IScheduledTask
         public int MatchRejected { get; set; }
 
         public int GluedLookups { get; set; }
+
+        /// <summary>Kunyesi saglayicidan istenecek filmler (once TMDb'de karsiligi olmayanlar) ve kunye gelince nfo'yu yazan is.</summary>
+        public List<(string Id, Action<ProviderInfo?>? Write)> InfoWanted { get; } = new();
+
+        public int InfoFirst { get; set; }
 
         public int Movies { get; set; }
 

@@ -86,6 +86,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Jellyfin web arayuzune secilebilir temalar ekle (kullanici ayarlari sayfasindan cihaz basina secilir).</summary>
     public bool Themes { get; set; } = true;
 
+    /// <summary>Film ve dizi sayfasina ek bilgiler (durum, tarihler, butce, ulke, yayin yeri...) ve serinin filmlerini ekle.</summary>
+    public bool DetailInfo { get; set; } = true;
+
     /// <summary>Cihazinda tema secmemis kullanicilar icin tema (anahtarlar Web/Themes.js'te; "klasik" = Jellyfin'in gorunumu).</summary>
     public string DefaultTheme { get; set; } = "dinamik";
 
@@ -148,6 +151,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// TMDb'de aranir; emin olunan eslesme yoksa kimlik yazilmaz ve film.nfo ile Jellyfin'in kendi aramasi kapatilir.
     /// </summary>
     public bool StrictMovieMatch { get; set; } = true;
+
+    /// <summary>
+    /// Jellyfin'in (TMDb'nin) bilgi bulamadigi film ve dizilerde saglayicinin verdigi ozet, tur, oyuncu, yonetmen, fragman,
+    /// sure ve resimleri kullan. Film kunyeleri gecede en fazla 400 tane, film basina bir kez alinir.
+    /// </summary>
+    public bool ProviderInfo { get; set; } = true;
 
     /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:

@@ -25,6 +25,7 @@
     <EmbeddedResource Include="Web\LiveTvRemote.js" />
     <EmbeddedResource Include="Web\Themes.css" />
     <EmbeddedResource Include="Web\Themes.js" />
+    <EmbeddedResource Include="Web\Details.js" />
   </ItemGroup>
 
 </Project>
