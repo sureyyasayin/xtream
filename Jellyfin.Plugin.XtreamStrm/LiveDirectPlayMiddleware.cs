@@ -132,7 +132,11 @@ public partial class LiveDirectPlayMiddleware
         if (!isTv && SecurePage(request))
         {
             _logger.LogInformation("Xtream STRM: sayfa https; canli yayin tarayiciya Jellyfin uzerinden veriliyor (tarayici http yayini engelliyor).");
-            await _next(context).ConfigureAwait(false);
+            if (!item.Success || !await ServeFromBackupAsync(context, cfg, itemId, libraryManager, authorizationContext, sessionManager).ConfigureAwait(false))
+            {
+                await _next(context).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -204,6 +208,99 @@ public partial class LiveDirectPlayMiddleware
         }
 
         await original.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Yayini Jellyfin aktariyorken ana hesap doluysa: Jellyfin yayini yedek hesaptan acsin (LiveBackupSource).
+    /// Yedek secilmediyse false; istek Jellyfin'e oldugu gibi gider.
+    /// </summary>
+    private async Task<bool> ServeFromBackupAsync(HttpContext context, PluginConfiguration cfg, Guid itemId, ILibraryManager libraryManager, IAuthorizationContext authorizationContext, ISessionManager sessionManager)
+    {
+        if (!BackupAccounts.Enabled(cfg) || libraryManager.GetItemById(itemId) is not { } channel || LiveBackupSource.Channel(channel) is not { } found)
+        {
+            return false;
+        }
+
+        string? deviceId = null;
+        try
+        {
+            var auth = await authorizationContext.GetAuthorizationInfo(context).ConfigureAwait(false);
+            deviceId = auth.IsAuthenticated ? auth.DeviceId : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Xtream STRM: cihaz bilgisi okunamadi: {Error}", ex.Message);
+        }
+
+        // Jellyfin kanali M3U'daki bicimde acar.
+        var ext = string.Equals(cfg.LiveFormat, "m3u8", StringComparison.OrdinalIgnoreCase) ? "m3u8" : "ts";
+        BackupAccounts.Choice? choice;
+        try
+        {
+            choice = await BackupAccounts.ChooseLiveAsync(cfg, found.Name, ext, deviceId, false, _logger, context.RequestAborted, found.StreamId).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("Xtream STRM: yedek hesap secilemedi: {Error}", ex.Message);
+            return false;
+        }
+
+        if (choice == null)
+        {
+            return false;
+        }
+
+        var request = context.Request;
+        var query = QueryHelpers.ParseQuery(request.QueryString.Value);
+        query["mediaSourceId"] = LiveBackupSource.Use(itemId, choice.Url);
+        request.QueryString = QueryString.Create(query);
+        request.Headers.Remove(HeaderNames.AcceptEncoding);
+
+        var response = context.Response;
+        var original = response.Body;
+        using var buffer = new MemoryStream();
+        response.Body = buffer;
+        try
+        {
+            await _next(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            response.Body = original;
+            LiveBackupSource.Clear();
+        }
+
+        var bytes = buffer.ToArray();
+        var ui = request.Query.ContainsKey("xtreamAsk");
+        if (cfg.ShowSwitchMessages && response.StatusCode == StatusCodes.Status200OK)
+        {
+            if (!ui)
+            {
+                LiveFallback.NoteRequest(found.StreamId, deviceId);
+                LiveFallback.Notify(sessionManager, found.StreamId, context.Connection.RemoteIpAddress, choice.Note, _logger, MessageDelay);
+            }
+            else if (response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true
+                && !response.Headers.ContainsKey(HeaderNames.ContentEncoding))
+            {
+                try
+                {
+                    if (JsonNode.Parse(bytes) is JsonObject root)
+                    {
+                        root["XtreamNote"] = choice.Note;
+                        bytes = Encoding.UTF8.GetBytes(root.ToJsonString(WriteOptions));
+                        response.ContentLength = bytes.Length;
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    _logger.LogDebug("Xtream STRM: oynatma bilgisine mesaj eklenemedi: {Error}", ex.Message);
+                }
+            }
+        }
+
+        _logger.LogInformation("Xtream STRM: {Channel} Jellyfin uzerinden {Account} hesabindan aktariliyor.", found.Name, choice.Label);
+        await original.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Android uygulamasinin oynaticisini saglayicinin yayinina yonlendirir.</summary>
