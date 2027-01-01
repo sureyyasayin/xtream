@@ -209,7 +209,7 @@ public static partial class ExtraPlaylists
         var newState = new Dictionary<string, List<Entry>>(StringComparer.Ordinal);
         var selected = new List<(string List, Entry Entry)>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var listNames = new List<string>();
+        var unnamed = new HashSet<string>(StringComparer.Ordinal);
 
         for (var n = 0; n < all.Length; n++)
         {
@@ -220,6 +220,11 @@ public static partial class ExtraPlaylists
             }
 
             var name = string.IsNullOrWhiteSpace(l.Name) ? "M3U " + (n + 1).ToString(CultureInfo.InvariantCulture) : l.Name.Trim();
+            if (string.IsNullOrWhiteSpace(l.Name))
+            {
+                unnamed.Add(name);
+            }
+
             var groups = new HashSet<string>(l.Groups ?? Array.Empty<string>(), StringComparer.Ordinal);
             if (groups.Count == 0)
             {
@@ -251,7 +256,6 @@ public static partial class ExtraPlaylists
             }
 
             newState[url] = entries;
-            listNames.Add(name);
             foreach (var e in entries)
             {
                 if (groups.Contains(e.Group) && seen.Add(e.Url))
@@ -332,13 +336,17 @@ public static partial class ExtraPlaylists
         }
 
         var next = Math.Max(5001, ((xtreamLast / 1000) + 1) * 1000 + 1);
-        var multi = listNames.Distinct().Count() > 1;
+        // Kategori adi listenin adi (kullanici secti, 02.01.2027; ad degisince kategori de degisir). Listeden birden
+        // cok grup seciliyse "Liste · Grup"; ad bos birakildiysa grubun adi.
+        var groupCount = kept.GroupBy(k => k.List).ToDictionary(g => g.Key, g => g.Select(k => k.Entry.Group).Distinct().Count(), StringComparer.Ordinal);
         var sb = new StringBuilder("#EXTM3U\n");
         var categories = new List<LiveTvSync.LiveCategory>();
         var current = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var block in kept.GroupBy(k => (k.List, k.Entry.Group)))
         {
-            var title = multi ? $"{block.Key.List} · {block.Key.Group}" : block.Key.Group;
+            var title = unnamed.Contains(block.Key.List) ? block.Key.Group
+                : groupCount[block.Key.List] > 1 ? $"{block.Key.List} · {block.Key.Group}"
+                : block.Key.List;
             var first = next;
             var number = first;
             foreach (var (_, e) in block)
