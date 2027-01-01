@@ -1,16 +1,19 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.XtreamStrm;
 
 /// <summary>
 /// Film/dizi sayfasina eklenen bilgiler: Jellyfin'in gostermedigi TMDb alanlari (durum, tarihler, butce, hasilat, dil,
-/// ulke, ekip, kanal, yayin yeri) ve serinin diger filmleri. Onerileri Jellyfin 12 zaten gosterir ("Benzerleri"). Sayfa acilinca TMDb'ye bir (serisi olan filmde
+/// ulke, ekip, kanal, yayin yeri) ve serinin diger filmleri. Yayin yerleri "Platformda ac" dugmesi olur: Netflix, Disney+ ve
+/// Apple TV icin filmin kendi adresi Wikidata'dan (TMDb kimligiyle, tek istek, en cok 3 sn), digerleri icin TMDb'nin izleme sayfasi. Onerileri Jellyfin 12 zaten gosterir ("Benzerleri"). Sayfa acilinca TMDb'ye bir (serisi olan filmde
 /// iki) istek gider, sonuc 12 saat bellekte kalir. Xtream saglayicisina istek gitmez.
 /// </summary>
-internal sealed class TmdbDetails
+internal sealed partial class TmdbDetails
 {
     /// <summary>Yayin yeri ve vizyon tarihi bu ulkeye gore.</summary>
     private const string Country = "TR";
@@ -20,10 +23,43 @@ internal sealed class TmdbDetails
     private static readonly ConcurrentDictionary<string, (DateTime At, TmdbDetails Value)> Cache = new(StringComparer.Ordinal);
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
+    /// <summary>Wikidata'da adresi tutulan servisler (TMDb servis numarasi): film ve dizi ozelligi, adres basi.</summary>
+    private static readonly Dictionary<int, (string MovieProp, string TvProp, string MovieUrl, string TvUrl)> DirectLinks = new()
+    {
+        [8] = ("P1874", "P1874", "https://www.netflix.com/title/", "https://www.netflix.com/title/"),
+        [337] = ("P7595", "P7596", "https://www.disneyplus.com/movies/wd/", "https://www.disneyplus.com/series/wp/"),
+        [350] = ("P9586", "P9751", "https://tv.apple.com/tr/movie/", "https://tv.apple.com/tr/show/")
+    };
+
     /// <summary>Gosterilecek satirlar: ad, deger.</summary>
     public List<(string Label, string Value)> Rows { get; } = new();
 
     public int? Minutes { get; private set; }
+
+    /// <summary>Abonelikle ya da ucretsiz izlenebildigi servisler, TMDb'nin sirasiyla.</summary>
+    public List<Provider> Providers { get; } = new();
+
+    public sealed class Provider
+    {
+        public Provider(int id, string name, string? logo, string? url)
+        {
+            Id = id;
+            Name = name;
+            Logo = logo;
+            Url = url;
+        }
+
+        public int Id { get; }
+
+        public string Name { get; }
+
+        public string? Logo { get; }
+
+        /// <summary>Filmin servisteki sayfasi (Direct) ya da TMDb'nin izleme sayfasi; ikisi de yoksa null.</summary>
+        public string? Url { get; set; }
+
+        public bool Direct { get; set; }
+    }
 
     public string? CollectionName { get; private set; }
 
@@ -39,7 +75,7 @@ internal sealed class TmdbDetails
     }
 
     /// <summary>TMDb'ye ulasilamazsa null.</summary>
-    public static async Task<TmdbDetails?> GetAsync(IHttpClientFactory factory, bool tv, string id, ILogger logger, CancellationToken ct)
+    public static async Task<TmdbDetails?> GetAsync(IHttpClientFactory factory, bool tv, string id, bool directLinks, ILogger logger, CancellationToken ct)
     {
         var key = (tv ? "tv/" : "movie/") + id;
         if (Cache.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < MaxAge)
@@ -84,12 +120,14 @@ internal sealed class TmdbDetails
                 }
             }
 
+            // Wikidata'ya ulasilamazsa sonuc 10 dakika tutulur, sonra yeniden denenir.
+            var complete = !directLinks || await d.FindDirectLinksAsync(http, tv, id, ct).ConfigureAwait(false);
             if (Cache.Count >= MaxCached)
             {
                 Cache.Clear();
             }
 
-            Cache[key] = (DateTime.UtcNow, d);
+            Cache[key] = (complete ? DateTime.UtcNow : DateTime.UtcNow - MaxAge + TimeSpan.FromMinutes(10), d);
             return d;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
@@ -99,6 +137,58 @@ internal sealed class TmdbDetails
             return null;
         }
     }
+
+    /// <summary>Netflix, Disney+ ve Apple TV'de filmin kendi adresi. Wikidata'ya ulasilamadiysa false.</summary>
+    private async Task<bool> FindDirectLinksAsync(HttpClient http, bool tv, string id, CancellationToken ct)
+    {
+        var wanted = Providers.Where(p => p.Url != null && DirectLinks.ContainsKey(p.Id)).ToList();
+        if (wanted.Count == 0)
+        {
+            return true;
+        }
+
+        var query = new StringBuilder("SELECT * WHERE { ?i wdt:").Append(tv ? "P4983" : "P4947").Append(" \"").Append(id).Append("\" .");
+        for (var n = 0; n < wanted.Count; n++)
+        {
+            var link = DirectLinks[wanted[n].Id];
+            query.Append(" OPTIONAL { ?i wdt:").Append(tv ? link.TvProp : link.MovieProp).Append(" ?v").Append(n).Append(" }");
+        }
+
+        query.Append(" } LIMIT 1");
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://query.wikidata.org/sparql?format=json&query=" + Uri.EscapeDataString(query.ToString()));
+            req.Headers.TryAddWithoutValidation("User-Agent", "XtreamStrm-Jellyfin-Plugin/1.6");
+            using var resp = await http.SendAsync(req, cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false));
+            var row = doc.RootElement.TryGetProperty("results", out var res) ? Items(res, "bindings").FirstOrDefault() : default;
+            for (var n = 0; n < wanted.Count && row.ValueKind == JsonValueKind.Object; n++)
+            {
+                if (row.TryGetProperty("v" + n.ToString(CultureInfo.InvariantCulture), out var v) && Str(v, "value") is { } value && SafeId().IsMatch(value))
+                {
+                    var link = DirectLinks[wanted[n].Id];
+                    wanted[n].Url = (tv ? link.TvUrl : link.MovieUrl) + value;
+                    wanted[n].Direct = true;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return false;
+        }
+    }
+
+    [GeneratedRegex("^[A-Za-z0-9._-]{1,80}$")]
+    private static partial Regex SafeId();
 
     private static async Task<JsonElement?> FetchAsync(HttpClient http, string path, string apiKey, CancellationToken ct)
     {
@@ -246,7 +336,7 @@ internal sealed class TmdbDetails
         Add(label, string.Join(", ", names));
     }
 
-    /// <summary>Abonelikle ya da ucretsiz izlenebildigi yerler (kaynak: JustWatch, TMDb uzerinden).</summary>
+    /// <summary>Abonelikle ya da ucretsiz izlenebildigi yerler (kaynak: JustWatch, TMDb uzerinden); adres simdilik TMDb'nin izleme sayfasi.</summary>
     private void AddProviders(JsonElement r)
     {
         if (!r.TryGetProperty("watch/providers", out var w) || !w.TryGetProperty("results", out var all) || !all.TryGetProperty(Country, out var here))
@@ -254,8 +344,14 @@ internal sealed class TmdbDetails
             return;
         }
 
-        var names = new[] { "flatrate", "free", "ads" }.SelectMany(k => Items(here, k)).Select(p => Str(p, "provider_name")).Where(n => n != null).Distinct().Take(5);
-        Add("Türkiye'de yayında (JustWatch)", string.Join(", ", names));
+        var page = Str(here, "link") is { } link && link.StartsWith("https://www.themoviedb.org/", StringComparison.Ordinal) ? link : null;
+        foreach (var p in new[] { "flatrate", "free", "ads" }.SelectMany(k => Items(here, k)))
+        {
+            if (Providers.Count < 6 && Int(p, "provider_id") is { } id && Str(p, "provider_name") is { } name && Providers.All(x => x.Id != id))
+            {
+                Providers.Add(new Provider(id, name, Str(p, "logo_path"), page));
+            }
+        }
     }
 
     /// <summary>Sinema, dijital ve disk tarihleri: Turkiye'ninki, yoksa ABD'ninki (en erken tarih).</summary>

@@ -1,6 +1,6 @@
 /*
- * Xtream STRM - film/dizi sayfasina ek bolum: bilgi satirlari (durum, tarihler, butce, ulke, ekip, yayin yeri),
- * ve serinin filmleri. Veri /XtreamStrm/Details/{id} ucundan; kartlar Jellyfin'in kendi kart ve
+ * Xtream STRM - film/dizi sayfasina ek bolum: bilgi satirlari (durum, tarihler, butce, ulke, ekip), yayin yerleri
+ * ("Platformda ac" dugmeleri; TV'de yalnizca ad) ve serinin filmleri. Veri /XtreamStrm/Details/{id} ucundan; kartlar Jellyfin'in kendi kart ve
  * kaydirma ogeleriyle cizilir (kumanda, tema ve tiklama aynen calisir). Kod ES5 (eski LG webOS).
  */
 (function () {
@@ -18,6 +18,11 @@
         '.xs-info-v{font-weight:500;line-height:1.35;word-wrap:break-word;overflow-wrap:break-word}' +
         '.xs-info-n{width:100%;font-size:.82em;opacity:.7;padding-bottom:.6em}' +
         '.xs-info-n a{color:inherit;text-decoration:underline;margin-right:1.2em;display:inline-block;padding:.5em 0}' +
+        '.xs-info-w{width:100%}' +
+        '.xs-watch{display:inline-block;vertical-align:middle;margin:.25em .7em .35em 0;padding:.3em .9em .3em .3em;border-radius:.45em;background:rgba(128,128,128,.2);color:inherit;text-decoration:none;font-weight:500;line-height:2em;white-space:nowrap}' +
+        '.xs-watch:hover,.xs-watch:focus{background:rgba(128,128,128,.4);outline:0}' +
+        '.xs-watch img{width:2em;height:2em;border-radius:.35em;vertical-align:top;margin-right:.55em}' +
+        '.xs-watch-x{padding-left:.9em}' +
         '@media (max-width:50em){.layout-mobile .xs-info-i{width:50%;padding-right:1em}}' +
         '.xs-none .cardScalable{opacity:.38}.xs-none .cardText{opacity:.6}' +
         '.xs-here .cardScalable{box-shadow:0 0 0 .18em currentColor}';
@@ -61,6 +66,9 @@
 
     function info(data) {
         var box = el('div', 'xs-info xs-detail');
+        if (data.providers && data.providers.length) {
+            box.appendChild(providers(data.providers));
+        }
         data.rows.forEach(function (r) {
             var item = el('div', 'xs-info-i');
             item.appendChild(el('div', 'xs-info-l', r.label));
@@ -81,6 +89,39 @@
             box.appendChild(note);
         }
         return box;
+    }
+
+    /** Yayin yerleri: bilgisayar ve telefonda servisin dugmesi, TV'de (dis adres acilamaz) yalnizca adlar. */
+    function providers(list) {
+        var tv = isTv();
+        var links = !tv && list.some(function (p) { return !!p.url; });
+        var item = el('div', 'xs-info-i xs-info-w');
+        item.appendChild(el('div', 'xs-info-l', links ? 'Aboneliğinle izle' : 'Türkiye\'de yayında'));
+        if (!links) {
+            item.appendChild(el('div', 'xs-info-v', list.map(function (p) { return p.name; }).join(', ')));
+            return item;
+        }
+        var value = el('div', 'xs-info-v');
+        list.forEach(function (p) {
+            var a = el(p.url ? 'a' : 'span', 'xs-watch' + (p.logo ? '' : ' xs-watch-x'));
+            if (p.url) {
+                a.href = p.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.title = p.direct ? p.name + ' sayfasını aç' : p.name + ': TMDb izleme sayfası üzerinden';
+            }
+            if (p.logo) {
+                var img = el('img');
+                img.src = 'https://image.tmdb.org/t/p/w92' + p.logo;
+                img.alt = '';
+                img.loading = 'lazy';
+                a.appendChild(img);
+            }
+            a.appendChild(document.createTextNode(p.name));
+            value.appendChild(a);
+        });
+        item.appendChild(value);
+        return item;
     }
 
     function card(api, c) {

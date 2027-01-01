@@ -170,6 +170,12 @@
                 <div class="fieldDescription" style="margin-bottom:1.5em;">Film ya da dizi sayfasına durum, vizyon ve dijital yayın tarihleri, bütçe, hasılat, ülke, dil, yapımcı, dizide kanal ve sonraki bölüm, Türkiye'de yayınlandığı yerler ve serinin diğer filmleri eklenir. Bilgiler TMDb'den alınır.</div>
 
                 <label class="checkboxContainer">
+                    <input id="xsWatchButtons" type="checkbox" is="emby-checkbox" />
+                    <span>"Platformda aç" düğmeleri</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1.5em;">Film ya da dizi Netflix, Disney+, Prime Video, Tivibu gibi bir serviste yayındaysa, sayfada o servisin düğmesi çıkar; kendi aboneliğinizle orada izlersiniz. Netflix, Disney+ ve Apple TV'de düğme doğrudan filmin sayfasını açar (adres Wikidata'dan), diğerlerinde TMDb'nin izleme sayfası açılır, oradan servise geçilir. Bilgisayarda ve telefonda çalışır; TV'de yalnızca servislerin adı yazar. Kapalıyken adlar düz yazı olarak görünür.</div>
+
+                <label class="checkboxContainer">
                     <input id="xsFavoriteEpisodes" type="checkbox" is="emby-checkbox" />
                     <span>Ana sayfada favori dizilerin yeni bölümleri</span>
                 </label>
@@ -451,6 +457,7 @@
                     $(page, '#xsLocalizeTexts').checked = c.LocalizeTexts !== false;
                     $(page, '#xsAutoSubtitles').checked = c.AutoSubtitles !== false;
                     $(page, '#xsDetailInfo').checked = c.DetailInfo !== false;
+                    $(page, '#xsWatchButtons').checked = c.WatchButtons !== false;
                     $(page, '#xsFavoriteEpisodes').checked = c.FavoriteEpisodes !== false;
                     $(page, '#xsFixGlued').checked = c.FixGluedTitles !== false;
                     $(page, '#xsTitleFixes').value = c.TitleFixes || '';
@@ -514,6 +521,7 @@
                     c.LocalizeTexts = $(page, '#xsLocalizeTexts').checked;
                     c.AutoSubtitles = $(page, '#xsAutoSubtitles').checked;
                     c.DetailInfo = $(page, '#xsDetailInfo').checked;
+                    c.WatchButtons = $(page, '#xsWatchButtons').checked;
                     c.FavoriteEpisodes = $(page, '#xsFavoriteEpisodes').checked;
                     c.FixGluedTitles = $(page, '#xsFixGlued').checked;
                     c.TitleFixes = $(page, '#xsTitleFixes').value;

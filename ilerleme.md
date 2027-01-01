@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.3.0 | 01.01.2027 | Film/dizi sayfasında "Platformda aç" düğmeleri (Netflix, Disney+, Prime Video, Tivibu...); ayarla kapatılabilir |
 | 1.6.2.0 | 01.01.2027 | Yedeğe geçiş yazısı oynatıcının üstünde (LG TV'de de); ayarla kapatılabilir |
 | 1.6.1.0 | 01.01.2027 | Yedek hesap ana hesapla aynı sağlayıcıdansa film, bölüm ve kanal adla değil numarasıyla bulunur |
 | 1.6.0.0 | 01.01.2027 | Yedek Xtream hesapları: ana hesap doluysa ya da içeriği vermiyorsa aynı içerik başka hesaptan açılır; hepsi doluyken Oynat'ta "İzleme sınırı dolu" sorusu |
@@ -45,6 +46,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.3.0 — "Platformda aç" düğmeleri
+
+- İstek: Netflix, Prime Video, Tivibu gibi servisler de Xtream gibi eklenebilir mi. Bunlar kopya korumalı ve açık adres vermiyor; kaynak olarak eklenmez (hesap da riske girer). Kullanıcı bunun yerine "Platformda aç" düğmesini seçti.
+- Bulgu: TMDb'nin yayın yeri verisi servis adı, logosu ve TMDb izleme sayfası veriyor, filmin servisteki adresini vermiyor. Wikidata TMDb numarasıyla Netflix, Disney+ ve Apple TV adresini veriyor (denenen 8 yapımın 7'sinde en az biri; yanıt 0,4–8 sn). Prime Video numarası primevideo.com'da 404.
+- Yapılan: `TmdbDetails` yayın yerlerini `Providers` listesi olarak verir, Wikidata'dan doğrudan adres (tek istek, 3 sn sınır); `Details.js` bilgi bölümünün başına "Aboneliğinle izle" düğmeleri (logo + ad, yeni sekmede). TV'de düğme yok, "Türkiye'de yayında" satırında adlar (TV'de başka uygulama açmak denenmedi).
+- Ayar: **"Platformda aç" düğmeleri** (`WatchButtons`, varsayılan açık).
+- Test (yalıtılmış Jellyfin 12.4, örnek `.strm` filmler ve diziler): Stranger Things → `netflix.com/title/…`, The Mandalorian → Disney+ sayfası, Inception ve Dövüş Kulübü → TMDb izleme sayfası (Dövüş Kulübü'nde Wikidata 3 sn'yi geçti, 10 dk sonra yeniden denendi), yayın yeri olmayan filmde bölüm yok; ikinci açılış 0,02 sn (bellekte). Chrome'da düğmeler göründü; TV görünümünde yalnızca adlar.
 
 ## 1.6.2.0 — Yedeğe geçiş yazısı TV'de de görünür
 
@@ -456,6 +465,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 - Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
 - LG TV uygulamasının oturumu uzaktan kumanda edilemiyor (`SupportsMediaControl` false): "İzleme sınırı dolu" penceresinde TV'deki izleme "Onu durdur" ile durdurulamaz, yalnızca "Yine de aç" çıkar. Çözüm için betiğin TV'de sunucuyu dinlemesi gerekir; ayrıca tasarlanacak.
 - "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
+- "Platformda aç" (1.6.3.0) TV'de yalnızca ad yazar. LG TV'de Jellyfin uygulamasından Netflix/Prime uygulamasını açmak (webOS uygulama başlatma) TV boşken denenecek; olursa TV'de de düğme olur. Telefonda düğmenin servisin uygulamasını açtığı denenecek.
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026) ve çalıştığı görüldü: Nocturne S01E08 izlendi işaretlenince 14.12.2026 gecesi çöpe taşındı (0,6 GB), 22.12.2026'da çöpten silindi; bölüm Xtream'den oynuyor. Nocturne S01E09 izlenmeyi bekliyor.
 - Açıklama görevi (1.5.29.0): **birikmiş iş bitti** (13.12.2026 01:08). Peş peşe beş taramada 501 film/dizi ve 10.131 bölüm açıklaması Türkçeye döndü (600 sn'lik turlarda ~2.600 bölüm; son tur 494), "sonraki taramaya kalan: 0". İngilizce kalan 182 film, 14 dizi ve 2.495 bölümün Türkçe açıklaması kaynakta yok. Kimlik sayısı değişmedi. Yeni gelenler gece taramasında çevrilir. Önceki sürüm: `backups/eklenti-1.5.29.0/`.
