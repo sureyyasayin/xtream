@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.3.0",
+        "changelog": "Film ve dizi sayfasinda Platformda ac dugmeleri: Netflix, Disney+, Prime Video, Tivibu gibi servislerde kendi aboneliginizle izleyin (varsayilan acik, TV'de yalnizca ad)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.3.0.zip",
+        "checksum": "34e84606befca04087dd057a01fec0b4",
+        "timestamp": "2027-01-01T16:28:07Z"
+      },
+      {
         "version": "1.6.2.0",
         "changelog": "Yedege gecis yazisi oynaticinin ustunde, LG TV'de de gorunur; ayarla kapatilabilir (varsayilan acik)",
         "targetAbi": "12.4.0.0",
