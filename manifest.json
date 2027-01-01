@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.7.1.0",
+        "changelog": "Ek M3U kanallarinin Canli TV kategori adi listeye verilen ad; ad degisince kategori de degisir",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.7.1.0.zip",
+        "checksum": "11b68ef4e343887d9c107681039f0db4",
+        "timestamp": "2027-01-01T23:51:06Z"
+      },
+      {
         "version": "1.7.0.0",
         "changelog": "Ek M3U listeleri: ucretsiz kanal listelerinden secilen gruplarin (or. ulke) acilan kanallari Canli TV'ye eklenir, acilmayanlar elenir (varsayilan bos)",
         "targetAbi": "12.4.0.0",
