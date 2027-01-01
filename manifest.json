@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.6.0",
+        "changelog": "Izleme siniri dolu penceresinde hangi hesaptan acilacagi secilir; o hesaptaki izleme durdurulur (ayar gerekmez)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.6.0.zip",
+        "checksum": "c66f157d1bd4c4c443f7079cb72e64a8",
+        "timestamp": "2027-01-01T19:20:18Z"
+      },
+      {
         "version": "1.6.5.0",
         "changelog": "Izleme siniri dolu penceresi her hesabin durumunu (dolu 1/1) ve Jellyfin disi kullanimi yazar (ayar gerekmez)",
         "targetAbi": "12.4.0.0",
