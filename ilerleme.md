@@ -42,6 +42,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): indirilen kopya izlenmeden kalkar
+
+- İstek: Xtream'e gelen film/bölümün indirilen kopyası izlenmesi beklenmeden silinsin. Örnek: Nocturne S01E09 19.12.2026'dan beri Xtream'de, izlenmediği için her gece "henuz izlenmemis; dosya kaliyor".
+- `yer-ac.py`: yeni ayar `"izlenmesini_bekle"` (yoksa `true`, eski davranış). Sunucuda `yer-ac.json` = `{"sil": true, "izlenmesini_bekle": false}`. Korumalar aynı: yarıda bırakılan dosya kalır, o an biri izliyorsa hiçbir şey yapılmaz, Xtream bağlantısı açılıp süresi tutmazsa dosya kalır, önce 7 gün çöpe gider. Günlükte "izlenmis/izlenmemis ve Xtream'de var".
+- Test: `--dry-run` canlıda Nocturne S01E09'u artık bekletmedi, bağlantı denemesine geçti (o an TV izlendiği için deneme o geceye kaldı).
+- Aynı gün elle: `downloads/` içindeki eski, tamamlanmamış dört indirme (Only Murders S06E01-02, Simpsons S38E10, Bleach TYBW 20; görünür boyut 4,3 GB, diskte 1,4 GB) `media/cop`'a taşındı, `bilgi.json` ile; 7 gün sonra silinir, `yer-ac.py --geri-al` ile geri alınır. `HEU KMS Activator 50.0.rar` (Mayıs 2026, indirme sistemi getirmemiş) olduğu gibi bırakıldı.
+- Geri alma: `yer-ac.json` içinde `"izlenmesini_bekle": true`; eski dosyalar `backups/yer-ac-izlenmeden-20270101-1236/`.
+
 ## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): sahte indirme koruması
 
 - Sorun: Sonarr, Nocturne S01E10 için yayından 4 gün önce LimeTorrents'te çıkan sahte bir indirmeyi aldı (19.12.2026). İçinde 847 MB `.exe` ve 200 MB "readme.mkv" vardı. Sonarr içe almadı ("Sample"), ama kayıt 13 gün "importPending" kaldı ve bölüm için başka indirme aranmadı. qBittorrent paylaşımı 1 dakikada durduruyordu, dosya dağıtılmadı.
