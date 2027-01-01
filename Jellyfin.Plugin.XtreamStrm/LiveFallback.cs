@@ -52,7 +52,8 @@ public static partial class LiveFallback
     };
 
     /// <summary>Sonuc: oynatilacak kanal ve adres; yedege gecildiyse ya da hic acilmadiysa mesaj bilgisi.</summary>
-    public sealed record Result(string StreamId, string Url, string? Location, string? OriginalName, string? FallbackName, bool Failed, bool ProviderBusy);
+    /// <param name="Note">Cihaza gosterilecek hazir mesaj (yedek hesaba gecildiyse).</param>
+    public sealed record Result(string StreamId, string Url, string? Location, string? OriginalName, string? FallbackName, bool Failed, bool ProviderBusy, string? Note = null);
 
     [GeneratedRegex(@"[\(\[][^\)\]]*[\)\]]")]
     private static partial Regex Brackets();
@@ -79,13 +80,41 @@ public static partial class LiveFallback
         }
     }
 
-    /// <summary>Kanali yoklar; reddedilirse yedeklerini dener.</summary>
-    public static async Task<Result> ResolveAsync(XtreamClient client, string streamId, string ext, string? userAgent, ILogger logger, CancellationToken ct)
+    /// <summary>
+    /// Kanali yoklar; reddedilirse yedeklerini dener. Yedek hesap girilmisse: ana hesap doluysa (baska cihaz
+    /// izliyor) ana hesaba hic baglanilmadan, ana hesapta hicbir surum acilmazsa en son yedek hesaba gecilir.
+    /// </summary>
+    public static async Task<Result> ResolveAsync(XtreamClient client, string streamId, string ext, string? userAgent, ILogger logger, CancellationToken ct, string? deviceId = null)
     {
         var entries = Candidates();
         var original = entries.FirstOrDefault(e => e.StreamId == streamId);
         var tried = new List<string>();
         var now = DateTime.UtcNow;
+        var cfg = Plugin.Instance?.Configuration;
+
+        async Task<Result?> Backup(bool primaryFailed)
+        {
+            if (cfg == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                var b = await BackupAccounts.ChooseLiveAsync(cfg, original?.Name, ext, deviceId, primaryFailed, logger, ct).ConfigureAwait(false);
+                return b == null ? null : new Result(streamId, b.Url, null, original?.Name, b.Name, false, false, b.Note);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning("Xtream STRM: yedek hesap secilemedi: {Error}", ex.Message);
+                return null;
+            }
+        }
+
+        if (await Backup(false).ConfigureAwait(false) is { } early)
+        {
+            return early;
+        }
 
         var candidates = new List<(string Id, string? Name)> { (streamId, original?.Name) };
         if (original != null)
@@ -107,7 +136,12 @@ public static partial class LiveFallback
                 : await ProbeAsync(url, userAgent, ct).ConfigureAwait(false);
             if (probe.Status == 0)
             {
-                // Saglayiciya ulasilamadi: eski davranis (adres oldugu gibi verilir).
+                // Saglayiciya ulasilamadi: yedek hesap varsa o, yoksa eski davranis (adres oldugu gibi verilir).
+                if (await Backup(true).ConfigureAwait(false) is { } unreachable)
+                {
+                    return unreachable;
+                }
+
                 return new Result(id, url, null, original?.Name, id == streamId ? null : name, false, false);
             }
 
@@ -138,6 +172,12 @@ public static partial class LiveFallback
             RefusedUntil[id] = now + RefusedFor;
             RecentRefusals.Enqueue((id, now));
             tried.Add(id);
+        }
+
+        // Ana hesapta hicbiri acilmadi: yedek hesaplar.
+        if (await Backup(true).ConfigureAwait(false) is { } fromBackup)
+        {
+            return fromBackup;
         }
 
         // Hicbiri acilmadi. Son bir dakikada baska kanallar da reddedildiyse saglayici kisa sureligine

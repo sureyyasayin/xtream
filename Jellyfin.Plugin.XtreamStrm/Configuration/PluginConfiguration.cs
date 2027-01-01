@@ -12,6 +12,27 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string Password { get; set; } = string.Empty;
 
+    /// <summary>Ana hesabin ekranda gorunen adi (bos ise "ana hesap").</summary>
+    public string AccountName { get; set; } = string.Empty;
+
+    /// <summary>Ana hesapta ayni anda izleme sayisi; 0 = saglayicinin bildirdigi sayi.</summary>
+    public int MaxConnections { get; set; }
+
+    /// <summary>
+    /// Izleme siniri doluyken Xtream icerigi acilinca "su an ... izleniyor, durdurup acalim mi" diye sorulur
+    /// (Web betigi; soru ekrandayken saglayiciya baglanilmaz).
+    /// </summary>
+    public bool AskWhenFull { get; set; } = true;
+
+    /// <summary>
+    /// Yedek Xtream hesaplari (ayni filmler/diziler/kanallar baska hesapta). Ana hesapta acilmayan icerik
+    /// sirayla bunlardan acilir; kutuphane ve dosyalar degismez.
+    /// </summary>
+    public BackupAccount[] BackupAccounts { get; set; } = Array.Empty<BackupAccount>();
+
+    /// <summary>Yedek hesaplar kullanilsin (hesap girilmemisse etkisi yok).</summary>
+    public bool UseBackupAccounts { get; set; } = true;
+
     /// <summary>Film .strm dosyalarinin yazilacagi klasor (container icindeki yol).</summary>
     public string MoviesPath { get; set; } = "/data/movies";
 
@@ -190,4 +211,22 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Senkronizasyon bitince kutuphane taramasi baslat.</summary>
     public bool ScanLibraryAfterSync { get; set; } = true;
+}
+
+/// <summary>Yedek Xtream hesabi.</summary>
+public class BackupAccount
+{
+    /// <summary>Ekranda gorunen ad (bos ise "Yedek 1", "Yedek 2"...).</summary>
+    public string Name { get; set; } = string.Empty;
+
+    public string BaseUrl { get; set; } = string.Empty;
+
+    public string Username { get; set; } = string.Empty;
+
+    public string Password { get; set; } = string.Empty;
+
+    /// <summary>Ayni anda izleme sayisi; 0 = saglayicinin bildirdigi sayi.</summary>
+    public int MaxConnections { get; set; }
+
+    public bool Enabled { get; set; } = true;
 }

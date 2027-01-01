@@ -24,11 +24,38 @@
                     <label class="inputLabel inputLabelUnfocused" for="xsPassword">Şifre</label>
                     <input id="xsPassword" type="password" is="emby-input" autocomplete="new-password" />
                 </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="xsAccountName">Hesabın adı (isteğe bağlı)</label>
+                    <input id="xsAccountName" type="text" is="emby-input" placeholder="ana hesap" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="xsMaxConn">Aynı anda izleme sayısı</label>
+                    <input id="xsMaxConn" type="number" min="0" max="20" is="emby-input" placeholder="Boş: sağlayıcının bildirdiği" />
+                    <div class="fieldDescription">Hesabınız aynı anda kaç yerde izlemeye izin veriyor (1, 2, 3, 4…). Boş bırakılırsa sağlayıcının bildirdiği sayı kullanılır.</div>
+                </div>
                 <div>
                     <button is="emby-button" type="button" id="xsTest" class="raised"><span>Kaydet ve bağlantıyı test et</span></button>
                     <button is="emby-button" type="button" id="xsLoadCats" class="raised"><span>Kategorileri getir</span></button>
                 </div>
                 <div id="xsTestResult" class="fieldDescription" style="margin:.8em 0;"></div>
+
+                <h3>Yedek Xtream hesapları</h3>
+                <p class="fieldDescription">Aynı filmler, diziler ve kanallar başka Xtream hesaplarında da varsa buraya ekleyin. Kütüphane değişmez. Ana hesabın izleme sınırı doluysa (başka bir cihaz izliyorsa) ya da içerik ana hesapta açılmıyorsa, film, bölüm ya da kanal sırayla bu hesaplardan açılır ve ekranda kısa bir mesaj görünür. Listeleri her gece alınır (hesap başına 3 istek).</p>
+                <label class="checkboxContainer">
+                    <input id="xsUseBackups" type="checkbox" is="emby-checkbox" />
+                    <span>Yedek hesapları kullan</span>
+                </label>
+                <label class="checkboxContainer">
+                    <input id="xsAskFull" type="checkbox" is="emby-checkbox" />
+                    <span>İzleme sınırı doluysa sor: "Şu an ... izleniyor, durdurup bunu açalım mı?"</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1em;">Hesapların hepsi doluyken bir Xtream filmi, bölümü ya da kanalı açılınca sorulur; soru ekrandayken sağlayıcıya bağlanılmaz, izlenen yayın kesilmez. Kendi indirilen dosyalarınızda sınır yoktur, sorulmaz. TV, tarayıcı ve telefonun Jellyfin uygulamasında çalışır.</div>
+                <div id="xsBackups"></div>
+                <div style="margin-top:.6em;">
+                    <button is="emby-button" type="button" id="xsAddBackup" class="raised"><span>Hesap ekle</span></button>
+                    <button is="emby-button" type="button" id="xsTestBackups" class="raised"><span>Kaydet ve yedek hesapları dene</span></button>
+                </div>
+                <div id="xsBackupResult" class="fieldDescription" style="margin:.8em 0;white-space:pre-line;"></div>
 
                 <h3>Klasörler</h3>
                 <div class="inputContainer">
@@ -275,7 +302,83 @@
             function $(page, sel) { return page.querySelector(sel); }
 
             function api(path, method) {
+                if (method === 'POST-JSON') {
+                    return ApiClient.fetch({ url: ApiClient.getUrl(path), type: 'POST', dataType: 'json' });
+                }
                 return ApiClient.fetch({ url: ApiClient.getUrl(path), type: method || 'GET', dataType: method === 'POST' ? undefined : 'json' });
+            }
+
+            var backups = [];
+
+            function renderBackups(page) {
+                var box = $(page, '#xsBackups');
+                box.innerHTML = '';
+                if (!backups.length) {
+                    box.textContent = 'Yedek hesap eklenmedi.';
+                    return;
+                }
+                backups.forEach(function (b, i) {
+                    var row = document.createElement('div');
+                    row.style.border = '1px solid rgba(255,255,255,.15)';
+                    row.style.borderRadius = '.4em';
+                    row.style.padding = '.8em';
+                    row.style.marginBottom = '.8em';
+                    var head = document.createElement('div');
+                    head.style.fontWeight = 'bold';
+                    head.style.marginBottom = '.4em';
+                    head.textContent = (i + 1) + '. yedek';
+                    row.appendChild(head);
+                    function field(label, key, type, placeholderText) {
+                        var wrap = document.createElement('div');
+                        wrap.className = 'inputContainer';
+                        wrap.style.marginBottom = '.6em';
+                        var l = document.createElement('label');
+                        l.className = 'inputLabel';
+                        l.textContent = label;
+                        var input = document.createElement('input');
+                        input.type = type;
+                        input.className = 'emby-input';
+                        input.value = key === 'MaxConnections' ? (b[key] || '') : b[key];
+                        if (placeholderText) { input.placeholder = placeholderText; }
+                        if (type === 'password') { input.autocomplete = 'new-password'; }
+                        if (type === 'number') { input.min = '0'; input.max = '20'; }
+                        input.addEventListener('input', function () { b[key] = input.value; });
+                        wrap.appendChild(l);
+                        wrap.appendChild(input);
+                        row.appendChild(wrap);
+                    }
+                    field('Adı', 'Name', 'text', 'Yedek ' + (i + 1));
+                    field('Xtream adresi (IP ya da alan adı ve port)', 'BaseUrl', 'text', 'http://sunucu.com:8080');
+                    field('Kullanıcı adı', 'Username', 'text');
+                    field('Şifre', 'Password', 'password');
+                    field('Aynı anda izleme sayısı', 'MaxConnections', 'number', 'Boş: sağlayıcının bildirdiği');
+                    var on = document.createElement('label');
+                    on.style.display = 'block';
+                    on.style.margin = '.4em 0';
+                    var cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = b.Enabled;
+                    cb.style.marginRight = '.6em';
+                    cb.addEventListener('change', function () { b.Enabled = cb.checked; });
+                    on.appendChild(cb);
+                    on.appendChild(document.createTextNode('Bu hesabı kullan'));
+                    row.appendChild(on);
+                    function button(text, action) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.setAttribute('is', 'emby-button');
+                        btn.className = 'raised';
+                        btn.textContent = text;
+                        btn.style.marginRight = '.5em';
+                        btn.addEventListener('click', action);
+                        row.appendChild(btn);
+                    }
+                    if (i > 0) {
+                        button('Yukarı al', function () { backups.splice(i - 1, 0, backups.splice(i, 1)[0]); renderBackups(page); });
+                    }
+                    button('Sil', function () { backups.splice(i, 1); renderBackups(page); });
+                    box.appendChild(row);
+                });
             }
 
             function checkedIds(page, boxId) {
@@ -320,6 +423,14 @@
                     $(page, '#xsBaseUrl').value = c.BaseUrl || '';
                     $(page, '#xsUsername').value = c.Username || '';
                     $(page, '#xsPassword').value = c.Password || '';
+                    $(page, '#xsAccountName').value = c.AccountName || '';
+                    $(page, '#xsMaxConn').value = c.MaxConnections || '';
+                    $(page, '#xsUseBackups').checked = c.UseBackupAccounts !== false;
+                    $(page, '#xsAskFull').checked = c.AskWhenFull !== false;
+                    backups = (c.BackupAccounts || []).map(function (b) {
+                        return { Name: b.Name || '', BaseUrl: b.BaseUrl || '', Username: b.Username || '', Password: b.Password || '', MaxConnections: b.MaxConnections || 0, Enabled: b.Enabled !== false };
+                    });
+                    renderBackups(page);
                     $(page, '#xsMoviesPath').value = c.MoviesPath || '';
                     $(page, '#xsSeriesPath').value = c.SeriesPath || '';
                     $(page, '#xsSyncMovies').checked = !!c.SyncMovies;
@@ -375,6 +486,13 @@
                     c.BaseUrl = $(page, '#xsBaseUrl').value.trim();
                     c.Username = $(page, '#xsUsername').value.trim();
                     c.Password = $(page, '#xsPassword').value;
+                    c.AccountName = $(page, '#xsAccountName').value.trim();
+                    c.MaxConnections = Math.max(0, parseInt($(page, '#xsMaxConn').value, 10) || 0);
+                    c.UseBackupAccounts = $(page, '#xsUseBackups').checked;
+                    c.AskWhenFull = $(page, '#xsAskFull').checked;
+                    c.BackupAccounts = backups.filter(function (b) { return b.BaseUrl.trim() && b.Username.trim(); }).map(function (b) {
+                        return { Name: b.Name.trim(), BaseUrl: b.BaseUrl.trim(), Username: b.Username.trim(), Password: b.Password, MaxConnections: Math.max(0, parseInt(b.MaxConnections, 10) || 0), Enabled: !!b.Enabled };
+                    });
                     c.MoviesPath = $(page, '#xsMoviesPath').value.trim() || '/data/movies';
                     c.SeriesPath = $(page, '#xsSeriesPath').value.trim() || '/data/tvshows';
                     c.SyncMovies = $(page, '#xsSyncMovies').checked;
@@ -460,6 +578,20 @@
                 save(page, true).then(function () { return api('XtreamStrm/Test'); }).then(function (r) {
                     out.textContent = (r.ok ? '✔ ' : '✖ ') + r.message;
                     if (r.ok) { loadCats(page, true); }
+                }).catch(function () { out.textContent = '✖ İstek başarısız.'; });
+            });
+
+            $(page, '#xsAddBackup').addEventListener('click', function () {
+                backups.push({ Name: '', BaseUrl: '', Username: '', Password: '', MaxConnections: 0, Enabled: true });
+                renderBackups(page);
+            });
+
+            $(page, '#xsTestBackups').addEventListener('click', function () {
+                var out = $(page, '#xsBackupResult');
+                out.textContent = 'Yedek hesapların listeleri alınıyor (hesap başına birkaç saniye)...';
+                save(page, true).then(function () { return api('XtreamStrm/Backups/Refresh', 'POST-JSON'); }).then(function (r) {
+                    var lines = (r && r.lines) || [];
+                    out.textContent = lines.length ? lines.join('\n') : 'Girili ve açık yedek hesap yok.';
                 }).catch(function () { out.textContent = '✖ İstek başarısız.'; });
             });
 

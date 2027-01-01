@@ -170,6 +170,25 @@ public class XtreamSyncTask : IScheduledTask
             error ??= "Canli TV: " + ex.Message;
         }
 
+        // Yedek hesaplarin film/dizi/kanal listesi (hesap basina 3 istek); alinamayan liste eskisiyle kalir.
+        if (BackupAccounts.Enabled(cfg))
+        {
+            try
+            {
+                var lines = await BackupAccounts.RefreshAsync(_httpClientFactory, cfg, _logger, false, cancellationToken).ConfigureAwait(false);
+                liveText += " Yedek hesaplar: " + string.Join("; ", lines) + ".";
+            }
+            catch (OperationCanceledException)
+            {
+                SaveManifest(plugin, manifest, run, false, false, "Senkronizasyon iptal edildi.");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Xtream STRM: yedek hesap listeleri alinamadi: {Error}", ex.Message);
+            }
+        }
+
         // Eksik veriyle temizlik yapilmaz: alinamayan kategorinin kisayollari silinmesin.
         var cleanup = complete && run.FailedCategories == 0 && cfg.RemoveOrphans;
         if (cleanup)

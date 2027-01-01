@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.0.0 | 01.01.2027 | Yedek Xtream hesapları: ana hesap doluysa ya da içeriği vermiyorsa aynı içerik başka hesaptan açılır; hepsi doluyken Oynat'ta "İzleme sınırı dolu" sorusu |
 | 1.5.30.0 | 01.01.2027 | Açılan Xtream film ve bölümüne Türkçe altyazı aynı açılışta iner (dublajlı ve altyazılıya inmez) |
 | 1.5.29.0 | 12.12.2026 | İngilizce kalan açıklamaların çevrilmesi gerçekten çalışıyor (liste çıkarma 19 dk → 7 sn) |
 | 1.5.28.0 | 12.12.2026 | Açıklama çevirme görevi hızlı ve süre sınırlı; favori yeni bölümler indirilen bölümleri de sayar |
@@ -42,6 +43,15 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.0.0 — Yedek Xtream hesapları ve "izleme sınırı dolu" sorusu
+
+- İstek: 4-5 ayrı sağlayıcı hesabı (1, 2, 3 kişilik) eklenip tek yerden izlensin; aynı film/dizi tek dosya, diğer hesaplar yedek bağlantı; izleme sınırı dolunca başka hesaba kendiliğinden geçilsin; hepsi doluyken Oynat'a basınca "şu an şu izleniyor, kesmek istiyor musun" diye sorsun; indirilen dosyalarda sınır yok. Bu sürüm 1. adım (kapasite, yedek bağlantı, soru). 2. adım (yalnızca yedek hesaplarda olan içeriğin kütüphaneye eklenmesi, hesap başına kategori) ayrı tasarlanacak.
+- Bulgu: sağlayıcı giriş yanıtında `active_cons`/`max_connections` veriyor (ana hesap 1 kişilik; TV Homeland izlerken 1/1). Jellyfin 12.4 her `.strm` açılışında (`GetPlaybackMediaSources` → `RefreshMetadata`, `ProbeProvider.FetchShortcutInfo`) dosyadaki adresi kendisi inceliyor; hesap seçimi bu yüzden PlaybackInfo'da, Jellyfin'den önce yapılıyor.
+- Yapılan: `BackupAccounts.cs` (hesaplar, içerik dizini, doluluk, eşleme, seçim, "hepsi dolu"), `VodBackupMiddleware.cs`, `Api/BusyController.cs`, `Web/FullAccount.js`; `StreamController` hatırlanan yedeğe yönlendirir; `LiveFallback` canlı kanalda yedek hesaba geçer; senkronizasyon sonunda yedek hesapların listeleri alınır (hesap başına 3 istek). Dolu hesaba hiç bağlanılmaz; seçilen hesapta yalnızca ilk adım yoklanır.
+- Ayarlar: ana hesap **Hesabın adı**, **Aynı anda izleme sayısı** (boş: sağlayıcınınki); **Yedek Xtream hesapları** bölümü (ad, adres, kullanıcı, şifre, izleme sayısı, "Bu hesabı kullan", "Yukarı al", "Sil", **Kaydet ve yedek hesapları dene**); **Yedek hesapları kullan** (`UseBackupAccounts`, varsayılan açık; yedek girilmedikçe etkisi yok); **Bütün hesaplar doluyken oynatmadan önce sor** (`AskWhenFull`, varsayılan açık).
+- Sınır: şifre gizliliği kapalıyken (bu sunucuda `HideCredentials=false`) Jellyfin'in kendi incelemesi ana hesaba gider; dolu ana hesapta o inceleme başarısız olur, film yedekten açılır. Gizlilik açıkken her şey seçilen hesaba gider.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcıda 3 hesap `ana` 1, `yedek` 1, `yedek2` 2 kişilik; gerçek hesap kullanılmadı): ana hesap boşken ana hesap; doluyken film yedekten (ana hesaba yalnızca giriş isteği), TMDb'siz film ad+yılla, bölüm `get_series_info` ile, yalnızca Yedek 2'de olan film Yedek 2'den, canlı kanal "TR: TEST TV FHD" → "TEST TV HD"; hepsi doluyken soru (sağlayıcıya yalnızca giriş istekleri; canlı kanal da), soru kapalıyken ya da `xtreamForce` ile eski davranış, aynı cihazın yeni bir şey açmasında soru yok, rastgele oturum durdurulamıyor. Şifre gizliliği açıkken ffprobe, cihaz ve yönlendirme yedek hesaba gitti. Tarayıcıda (Jellyfin web 10.11): pencere, oklar/Enter, "Onu durdur, bunu aç" → taklit TV'ye Stop gitti, hesap boşalınca film açıldı (3,1 sn); "Yine de aç"; Vazgeç hata penceresiz. İlk denemede pencere çıkmadı: Jellyfin web isteği XHR ile gönderiyor; betik XHR'yi de sarıyor. Vazgeç'te Jellyfin'in iki hata penceresi çıkıyordu; artık yanıt verilmiyor.
 
 ## 1.5.30.0 — Açılan filme altyazı
 
@@ -418,6 +428,10 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 ---
 
 ## Sıradaki / açık işler
+
+- Yedek hesaplar (1.6.0.0) 2. adım: yalnızca yedek hesaplarda olan film, dizi, eksik bölüm ve kanalları kütüphaneye eklemek, hesap başına kategori seçimi. Senkronizasyonun büyük değişikliği; ayrı tasarlanacak (`.strm`'nin hangi hesaba ait olduğu, aynı içeriğin tekilleştirilmesi, silme kuralları).
+- Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
+- "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026) ve çalıştığı görüldü: Nocturne S01E08 izlendi işaretlenince 14.12.2026 gecesi çöpe taşındı (0,6 GB), 22.12.2026'da çöpten silindi; bölüm Xtream'den oynuyor. Nocturne S01E09 izlenmeyi bekliyor.
 - Açıklama görevi (1.5.29.0): **birikmiş iş bitti** (13.12.2026 01:08). Peş peşe beş taramada 501 film/dizi ve 10.131 bölüm açıklaması Türkçeye döndü (600 sn'lik turlarda ~2.600 bölüm; son tur 494), "sonraki taramaya kalan: 0". İngilizce kalan 182 film, 14 dizi ve 2.495 bölümün Türkçe açıklaması kaynakta yok. Kimlik sayısı değişmedi. Yeni gelenler gece taramasında çevrilir. Önceki sürüm: `backups/eklenti-1.5.29.0/`.

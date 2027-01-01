@@ -83,13 +83,17 @@ public partial class StreamController : ControllerBase
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
 
+        // Film/bolum acilirken yedek hesap secildiyse (ana hesap dolu ya da acilmiyor; VodBackupMiddleware)
+        // Jellyfin'in yoklamasi da cihaz da o hesaba gider.
+        var backup = kind != "live" ? BackupAccounts.RememberedUrl(kind, id) : null;
+
         // Film saglayicida bos geliyorsa ayni filmin baska bir kopyasi acilir.
-        if (kind == "movie")
+        if (kind == "movie" && backup == null)
         {
             (id, ext) = await new MovieFallback(_httpClientFactory, _libraryManager, _logger).ResolveAsync(client, id, ext, HttpContext.RequestAborted).ConfigureAwait(false);
         }
 
-        var target = kind switch
+        var target = backup ?? kind switch
         {
             "movie" => client.MovieUrl(id, ext),
             "series" => client.EpisodeUrl(id, ext),
@@ -112,7 +116,11 @@ public partial class StreamController : ControllerBase
                 return StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
 
-            if (r.FallbackName != null)
+            if (r.Note != null)
+            {
+                LiveFallback.Notify(_sessionManager, id, clientIp, r.Note, _logger, TimeSpan.Zero);
+            }
+            else if (r.FallbackName != null)
             {
                 LiveFallback.Notify(_sessionManager, id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.", _logger, TimeSpan.Zero);
             }

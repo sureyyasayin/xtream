@@ -37,6 +37,7 @@ public class WebClientInjectionStartupFilter : IStartupFilter
         return app =>
         {
             app.UseMiddleware<WebClientInjectionMiddleware>();
+            app.UseMiddleware<VodBackupMiddleware>();
             app.UseMiddleware<AutoSubtitleMiddleware>();
             app.UseMiddleware<LiveDirectPlayMiddleware>();
             app.UseMiddleware<LiveTvZapMiddleware>();

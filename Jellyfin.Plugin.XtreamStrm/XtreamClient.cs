@@ -16,13 +16,24 @@ public sealed class XtreamClient
 
     /// <param name="interactive">Ayar sayfasindan yapilan anlik sorgu: kisa aralik, uzun bekleme yok.</param>
     public XtreamClient(HttpClient http, PluginConfiguration config, bool interactive = false)
+        : this(http, config, config.BaseUrl, config.Username, config.Password, interactive)
+    {
+    }
+
+    /// <summary>Yedek hesap icin: istek araligi ana ayardan, adres ve hesap yedekten.</summary>
+    public XtreamClient(HttpClient http, PluginConfiguration config, BackupAccount account, bool interactive = false)
+        : this(http, config, account.BaseUrl, account.Username, account.Password, interactive)
+    {
+    }
+
+    private XtreamClient(HttpClient http, PluginConfiguration config, string? baseUrl, string? user, string? pass, bool interactive)
     {
         _http = http;
         _interactive = interactive;
         _delayMs = interactive ? 300 : Math.Clamp(config.RequestDelayMs, 300, 60000);
-        _base = NormalizeBaseUrl(config.BaseUrl);
-        _user = (config.Username ?? string.Empty).Trim();
-        _pass = (config.Password ?? string.Empty).Trim();
+        _base = NormalizeBaseUrl(baseUrl);
+        _user = (user ?? string.Empty).Trim();
+        _pass = (pass ?? string.Empty).Trim();
     }
 
     public bool IsConfigured => _base.Length > 0 && _user.Length > 0 && _pass.Length > 0;
@@ -157,6 +168,13 @@ public sealed class XtreamClient
     /// <summary>player_api.php sorgusu; yanit JSON olarak dondurulur.</summary>
     public Task<JsonDocument> GetAsync(string? action, string? extraQuery, CancellationToken ct) =>
         SendAsync(() => GetOnceAsync(action, extraQuery, ct), ct);
+
+    /// <summary>
+    /// Tek deneme, bekleme yok: oynatma aninda (hesap durumu, tek dizinin bolumleri). Hata cagirana gider.
+    /// Sik cagrilmamali; her oynatmada en fazla birkac istek.
+    /// </summary>
+    public Task<JsonDocument> GetNoRetryAsync(string? action, string? extraQuery, CancellationToken ct) =>
+        GetOnceAsync(action, extraQuery, ct);
 
     private async Task<JsonDocument> GetOnceAsync(string? action, string? extraQuery, CancellationToken ct)
     {

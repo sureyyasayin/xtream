@@ -94,6 +94,15 @@ public class XtreamStrmController : ControllerBase
         }
     }
 
+    /// <summary>Yedek hesaplarin film/dizi/kanal listesini simdi alir; hesap basina ozet satiri dondurur.</summary>
+    [HttpPost("Backups/Refresh")]
+    public async Task<ActionResult> RefreshBackups(CancellationToken ct)
+    {
+        var cfg = Plugin.Instance!.Configuration;
+        var lines = await BackupAccounts.RefreshAsync(_httpClientFactory, cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, true, ct).ConfigureAwait(false);
+        return Ok(new { lines });
+    }
+
     /// <summary>Senkronizasyon gorevini baslatir.</summary>
     [HttpPost("Sync")]
     public ActionResult Sync()

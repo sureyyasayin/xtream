@@ -28,6 +28,7 @@
     <EmbeddedResource Include="Web\Details.js" />
     <EmbeddedResource Include="Web\FavoriteEpisodes.js" />
     <EmbeddedResource Include="Web\LiveReconnect.js" />
+    <EmbeddedResource Include="Web\FullAccount.js" />
   </ItemGroup>
 
 </Project>

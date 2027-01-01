@@ -330,7 +330,7 @@ public partial class LiveDirectPlayMiddleware
             var playUrl = client.LiveUrl(id, ext);
             if (cfg.LiveFallback)
             {
-                var r = await LiveFallback.ResolveAsync(client, id, ext, context.Request.Headers.UserAgent.ToString(), _logger, context.RequestAborted).ConfigureAwait(false);
+                var r = await LiveFallback.ResolveAsync(client, id, ext, context.Request.Headers.UserAgent.ToString(), _logger, context.RequestAborted, deviceId).ConfigureAwait(false);
                 playUrl = r.Url;
                 var clientIp = context.Connection.RemoteIpAddress;
                 if (r.Failed)
@@ -339,6 +339,10 @@ public partial class LiveDirectPlayMiddleware
                         ? "Sağlayıcı kanal açmayı kısa süreliğine durdurdu (kanallar çok hızlı değiştirilmiş olabilir). 1 dakika bekleyip tekrar deneyin."
                         : $"{r.OriginalName ?? "Bu kanal"} şu an sağlayıcıda açılmıyor{(r.OriginalName == null ? string.Empty : " ve açılan bir yedeği yok")}. Biraz sonra tekrar deneyin.";
                     LiveFallback.Notify(sessionManager, id, clientIp, text, _logger, MessageDelay);
+                }
+                else if (r.Note != null)
+                {
+                    LiveFallback.Notify(sessionManager, id, clientIp, r.Note, _logger, MessageDelay);
                 }
                 else if (r.FallbackName != null)
                 {

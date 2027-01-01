@@ -23,6 +23,8 @@ public class LiveTvRemoteController : ControllerBase
 
     private static readonly Lazy<string> ReconnectScript = new(() => Read("Jellyfin.Plugin.XtreamStrm.Web.LiveReconnect.js"));
 
+    private static readonly Lazy<string> FullScript = new(() => Read("Jellyfin.Plugin.XtreamStrm.Web.FullAccount.js"));
+
     private static readonly Lazy<string> ThemeStyles = new(() => Read("Jellyfin.Plugin.XtreamStrm.Web.Themes.css"));
 
     private static string Read(string name)
@@ -38,7 +40,7 @@ public class LiveTvRemoteController : ControllerBase
     {
         Response.Headers.CacheControl = "no-cache";
         var cfg = Plugin.Instance?.Configuration;
-        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo || cfg.FavoriteEpisodes || cfg.LiveReconnect))
+        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo || cfg.FavoriteEpisodes || cfg.LiveReconnect || cfg.AskWhenFull))
         {
             return Content(string.Empty, "application/javascript; charset=utf-8");
         }
@@ -50,7 +52,7 @@ public class LiveTvRemoteController : ControllerBase
             + ",libraryCard:" + B(cfg.OpenLibraryCard)
             + ",remoteVideo:" + B(cfg.TvDirectPlay)
             + ",theme:" + JsonSerializer.Serialize(cfg.DefaultTheme ?? string.Empty) + "};\n";
-        return Content(settings + (cfg.LiveReconnect ? ReconnectScript.Value + "\n" : string.Empty) + (cfg.Themes ? ThemeScript.Value + "\n" : string.Empty) + (cfg.DetailInfo ? DetailScript.Value + "\n" : string.Empty) + (cfg.FavoriteEpisodes ? HomeScript.Value + "\n" : string.Empty) + Script.Value, "application/javascript; charset=utf-8");
+        return Content(settings + (cfg.AskWhenFull ? FullScript.Value + "\n" : string.Empty) + (cfg.LiveReconnect ? ReconnectScript.Value + "\n" : string.Empty) + (cfg.Themes ? ThemeScript.Value + "\n" : string.Empty) + (cfg.DetailInfo ? DetailScript.Value + "\n" : string.Empty) + (cfg.FavoriteEpisodes ? HomeScript.Value + "\n" : string.Empty) + Script.Value, "application/javascript; charset=utf-8");
     }
 
     [HttpGet("Themes.css")]

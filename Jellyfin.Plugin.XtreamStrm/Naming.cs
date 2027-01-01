@@ -145,6 +145,13 @@ public static partial class Naming
         return SpacesRegex().Replace(string.Join(' ', parts), " ").Trim();
     }
 
+    /// <summary>Ulke/kaynak on ekini atar ("TR: ", "TR | ", "[TR] ", "(TR) "); geriye bir sey kalmazsa adin kendisi.</summary>
+    public static string StripPrefix(string name)
+    {
+        var stripped = PrefixRegex().Replace(name, string.Empty).Trim();
+        return stripped.Length > 0 ? stripped : name.Trim();
+    }
+
     /// <summary>Karsilastirma anahtari: on ek, yil ve [..] etiketleri atilir, yalnizca harf/rakam kalir, kucuk harf.</summary>
     public static string Key(string name)
     {
