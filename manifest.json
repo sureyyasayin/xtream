@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.7.0.0",
+        "changelog": "Ek M3U listeleri: ucretsiz kanal listelerinden secilen gruplarin (or. ulke) acilan kanallari Canli TV'ye eklenir, acilmayanlar elenir (varsayilan bos)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.7.0.0.zip",
+        "checksum": "b85a7948966131fa450de1ac37815a70",
+        "timestamp": "2027-01-01T23:32:19Z"
+      },
+      {
         "version": "1.6.7.0",
         "changelog": "Adres alanina M3U baglantisi yapistirinca adres, kullanici adi ve sifre ondan alinir (ana ve yedek hesaplar, ayar gerekmez)",
         "targetAbi": "12.4.0.0",
