@@ -15,6 +15,7 @@
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="xsBaseUrl">Xtream adresi</label>
                     <input id="xsBaseUrl" type="text" is="emby-input" placeholder="http://sunucu.com:8080" />
+                    <div id="xsLinkNote" class="fieldDescription">Sağlayıcının verdiği M3U bağlantısını da yapıştırabilirsiniz; adres, kullanıcı adı ve şifre ondan alınır.</div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="xsUsername">Kullanıcı adı</label>
@@ -321,6 +322,45 @@
 
             var backups = [];
 
+            /**
+             * M3U ya da yayin baglantisindan hesap (sunucudaki XtreamClient.ParseLink ile ayni kural):
+             * .../get.php?username=K&password=S... ya da .../live|movie|series/K/S/123.ts, .../K/S/123. Yoksa null.
+             */
+            function parseLink(v) {
+                v = String(v || '').replace(/^\s+|\s+$/g, '');
+                if (!/^https?:\/\//i.test(v)) { v = 'http://' + v; }
+                var m = /^(https?:\/\/[^\/?#\s]+)([^?#\s]*)(\?[^#\s]*)?/i.exec(v);
+                if (!m) { return null; }
+                function dec(x) { try { return decodeURIComponent(x); } catch (e) { return x; } }
+                var q = m[3] || '';
+                var u = /[?&]username=([^&]*)/i.exec(q), pw = /[?&]password=([^&]*)/i.exec(q);
+                if (u && pw && u[1] && pw[1]) {
+                    var path = m[2].replace(/\/(player_api|get|xmltv|panel_api)\.php$/i, '').replace(/\/+$/, '');
+                    return { base: m[1] + path, user: dec(u[1]), pass: dec(pw[1]) };
+                }
+                var seg = m[2].replace(/^\/+|\/+$/g, '').split('/');
+                if (seg.length >= 3 && /^\d{1,12}(\.[^.]*)?$/.test(seg[seg.length - 1])) {
+                    var pre = seg.length === 4 && /^(live|movie|series)$/.test(seg[0]);
+                    if (pre || seg.length === 3) {
+                        var i = pre ? 1 : 0;
+                        return { base: m[1], user: dec(seg[i]), pass: dec(seg[i + 1]) };
+                    }
+                }
+                return null;
+            }
+
+            /** Adres alanina baglanti yapistirilinca alanlari doldurur; fill(hesap) alanlari yazar. */
+            function watchLink(input, fill, note) {
+                function check() {
+                    var a = parseLink(input.value);
+                    if (!a) { return; }
+                    fill(a);
+                    if (note) { note.textContent = 'Bağlantıdan adres, kullanıcı adı ve şifre alındı (' + a.user + ').'; }
+                }
+                input.addEventListener('change', check);
+                input.addEventListener('paste', function () { setTimeout(check, 0); });
+            }
+
             function renderBackups(page) {
                 var box = $(page, '#xsBackups');
                 box.innerHTML = '';
@@ -357,11 +397,21 @@
                         wrap.appendChild(l);
                         wrap.appendChild(input);
                         row.appendChild(wrap);
+                        return input;
                     }
                     field('Adı', 'Name', 'text', 'Yedek ' + (i + 1));
-                    field('Xtream adresi (IP ya da alan adı ve port)', 'BaseUrl', 'text', 'http://sunucu.com:8080');
-                    field('Kullanıcı adı', 'Username', 'text');
-                    field('Şifre', 'Password', 'password');
+                    var baseIn = field('Xtream adresi (IP ya da alan adı ve port) ya da M3U bağlantısı', 'BaseUrl', 'text', 'http://sunucu.com:8080');
+                    var linkNote = document.createElement('div');
+                    linkNote.className = 'fieldDescription';
+                    linkNote.style.margin = '.3em 0 0';
+                    baseIn.parentNode.appendChild(linkNote);
+                    var userIn = field('Kullanıcı adı', 'Username', 'text');
+                    var passIn = field('Şifre', 'Password', 'password');
+                    watchLink(baseIn, function (a) {
+                        b.BaseUrl = baseIn.value = a.base;
+                        b.Username = userIn.value = a.user;
+                        b.Password = passIn.value = a.pass;
+                    }, linkNote);
                     field('Aynı anda izleme sayısı', 'MaxConnections', 'number', 'Boş: sağlayıcının bildirdiği');
                     var on = document.createElement('label');
                     on.style.display = 'block';
@@ -579,6 +629,11 @@
             var page = document.querySelector('#XtreamStrmConfigPage');
 
             page.addEventListener('pageshow', function () { load(page); });
+            watchLink($(page, '#xsBaseUrl'), function (a) {
+                $(page, '#xsBaseUrl').value = a.base;
+                $(page, '#xsUsername').value = a.user;
+                $(page, '#xsPassword').value = a.pass;
+            }, $(page, '#xsLinkNote'));
 
             $(page, '#XtreamStrmConfigForm').addEventListener('submit', function (e) {
                 e.preventDefault();
