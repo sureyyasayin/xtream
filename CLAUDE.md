@@ -39,6 +39,7 @@ Kütüphane büyüktür: yaklaşık 14 bin film, 2.800 dizi, 86 bin bölüm.
 - **04:00** eklenti senkronizasyonu, ardından kütüphane taraması.
 - **05:00** `scripts/gece-guncelle.py`: Jellyfin'in işi bitince Radarr/Sonarr kayıtlarını eşitler, `yer-ac.py`'yi çağırır, Seerr taramasını başlatır. Silme korumalıdır (`--max-delete=N`, `--dry-run`).
 - `scripts/istek-yonlendir.py` sürekli çalışır (cron, yaklaşık 10 saniyede bir): Xtream'de bir kısmı olan dizi Seerr'den istenince kaydı `/data/indirilen`'e çevirir, yalnızca eksik bölümleri izletir.
+- `scripts/sahte-indirme.py`: `istek-yonlendir.py` 5 dakikada bir çağırır. Radarr/Sonarr kuyruğundaki bir indirmenin içinde program dosyası (`.exe` vb.) varsa indirmeyi siler, kara listeye alır, yenisi aranır. qBittorrent bu dosyaları zaten indirmez (hariç tutulan dosya adları). Kapama `scripts/sahte-indirme.json` `{"acik": false}`, deneme `--dry-run`.
 - `scripts/yer-ac.py`: Seerr ile inmiş, izlenmiş ve Xtream'e gelmiş dosyayı `media/cop`'a taşır, 7 gün sonra siler. Açma/kapama `scripts/yer-ac.json`. Listele `--cop`, geri al `--geri-al <ad>`.
 - Hepsinin günlüğü: `scripts/gece-guncelle.log`.
 

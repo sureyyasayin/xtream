@@ -42,6 +42,15 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): sahte indirme koruması
+
+- Sorun: Sonarr, Nocturne S01E10 için yayından 4 gün önce LimeTorrents'te çıkan sahte bir indirmeyi aldı (19.12.2026). İçinde 847 MB `.exe` ve 200 MB "readme.mkv" vardı. Sonarr içe almadı ("Sample"), ama kayıt 13 gün "importPending" kaldı ve bölüm için başka indirme aranmadı. qBittorrent paylaşımı 1 dakikada durduruyordu, dosya dağıtılmadı.
+- Temizlik: S01E10 Xtream'de olduğundan (24.12.2026) izlemesi kapatıldı; indirme qBittorrent'ten dosyalarıyla kaldırıldı ve Sonarr kara listesine alındı.
+- qBittorrent: "Hariç tutulan dosya adları" açıldı (`*.exe *.scr *.bat *.cmd *.com *.pif *.lnk *.msi *.vbs *.vbe *.js *.jse *.wsf *.ps1 *.jar *.apk *.hta *.cpl *.reg`).
+- Yeni `scripts/sahte-indirme.py`: yalnızca Radarr/Sonarr kuyruğundaki qBittorrent indirmelerinin dosya listesine bakar; program dosyası varsa kuyruktan `removeFromClient=true&blocklist=true` ile siler, Radarr/Sonarr yenisini arar. `istek-yonlendir.py` 5 dakikada bir çağırır (`sahte-indirme.son` zaman damgası); kuyruk boşken 0,1 sn. Günlük: `gece-guncelle.log` "Sahte indirme ...".
+- Test: `--dry-run` canlıda yalnızca sahte Nocturne indirmesini buldu; ardından aynı istekle elle silindi, klasör ve torrent kalktı, kara listede göründü. Dışlanan dosyanın qBittorrent dosya listesinde görünmeye devam ettiği (tanıma buna dayanıyor) gerçek bir sahte indirmede henüz görülmedi.
+- Geri alma: `scripts/sahte-indirme.json` -> `{"acik": false}`; qBittorrent ayarı ve eski `istek-yonlendir.py`: `backups/sahte-indirme-20270101-1230/`.
+
 ## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): gece altyazı görevi kapatıldı
 
 - Sorun: Jellyfin'in "Eksik altyazıları indir" görevi (her 24 saatte bir) her gece 379-502 dakika sürüyordu ve 04:00 senkronizasyonu ile 05:00 zinciriyle çakışıyordu. Son üç haftada yalnızca 3 altyazı indi (en az biri akşam, elle arama). Günlükteki OpenSubtitles hataları (günde ~150, "Pagination too deep ... offset 1000") bu görevden; sitenin 1.000 sonuç sınırı, zararsız.
