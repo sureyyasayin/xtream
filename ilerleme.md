@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.4.0 | 01.01.2027 | https adresle açılan tarayıcıda canlı kanal da ana hesap doluyken yedek hesaptan açılır |
 | 1.6.3.0 | 01.01.2027 | Film/dizi sayfasında "Platformda aç" düğmeleri (Netflix, Disney+, Prime Video, Tivibu...); ayarla kapatılabilir |
 | 1.6.2.0 | 01.01.2027 | Yedeğe geçiş yazısı oynatıcının üstünde (LG TV'de de); ayarla kapatılabilir |
 | 1.6.1.0 | 01.01.2027 | Yedek hesap ana hesapla aynı sağlayıcıdansa film, bölüm ve kanal adla değil numarasıyla bulunur |
@@ -46,6 +47,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.4.0 — https sayfada canlı kanal da yedek hesaptan
+
+- Sorun (kullanıcı, canlı günlük 19:22–19:26): TV ana hesaptan dizi izlerken PC'de (https adres) açılan TRT Haber, NTV, CNN Türk, A Haber ana hesaptan açıldı, yedeğe geçiş ya da uyarı olmadı; aynı sırada telefondan açılan film yedekten açıldı ve uyarı verdi. Neden: https sayfada canlı yayını Jellyfin kendisi aktarıyor (M3U tuner, ana hesap adresi) ve bu yol eklentinin hesap seçiminden geçmiyordu.
+- Yapılan: `LiveBackupSource.cs` (Jellyfin'e ek kaynak); `LiveDirectPlayMiddleware` https yolunda ana hesap doluysa yedeği seçer, Jellyfin yayını yedek hesabın adresinden açar. Ana hesaba hiç bağlanılmaz. Yazı betikli cihazda oynatıcının üstünde. M3U değişmez (Jellyfin kanal kimliği adresin özeti, canlıda ölçüldü: değişirse favoriler sıfırlanır).
+- Ayar yok: "Yedek hesapları kullan" ve "Yedeğe geçince ekranda bilgi göster" ayarlarına bağlı.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı, sürekli akan sahte canlı yayın): ana hesap boşken eskisi gibi ana hesap (HLS parçaları geldi); doluyken betikli ve betiksiz istekte kaynak yedek hesap, yazı betiklide, HLS parçaları geldi, sağlayıcıya yalnızca yedek hesap istekleri; hepsi doluyken betikli istekte "İzleme sınırı dolu" sorusu, betiksizde eski davranış; http yolu (doğrudan oynatma) değişmedi; kanal favorisi ve kimliği korundu. Chrome'da (https çerezle) yazı göründü, kanal oynadı; durdurunca ffmpeg ve yayın kapandı.
 
 ## 1.6.3.0 — "Platformda aç" düğmeleri
 
