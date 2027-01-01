@@ -12,9 +12,16 @@ public class LiveCategoriesController : ControllerBase
     [HttpGet("LiveCategories")]
     public ActionResult Get()
     {
-        var path = Plugin.Instance?.LiveCategoriesPath;
-        var json = path != null && System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path) : "[]";
+        // Xtream kategorileri, ardindan ek M3U listelerinin gruplari (5001'den).
+        var plugin = Plugin.Instance;
+        var list = new List<LiveTvSync.LiveCategory>();
+        if (plugin != null)
+        {
+            list.AddRange(CatalogStore.Load<List<LiveTvSync.LiveCategory>>(plugin.LiveCategoriesPath));
+            list.AddRange(CatalogStore.Load<List<LiveTvSync.LiveCategory>>(plugin.ExtraCategoriesPath));
+        }
+
         Response.Headers.CacheControl = "no-cache";
-        return Content(json, "application/json; charset=utf-8");
+        return Content(System.Text.Json.JsonSerializer.Serialize(list), "application/json; charset=utf-8");
     }
 }

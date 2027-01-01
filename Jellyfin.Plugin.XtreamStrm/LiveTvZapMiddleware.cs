@@ -179,9 +179,11 @@ public partial class LiveTvZapMiddleware
     /// <summary>Canli TV kanali ya da "Xtream Canli TV" klasor gorunumundeki bir kanal mi.</summary>
     internal static bool IsLive(BaseItem? item, ILibraryManager libraryManager)
     {
+        // Ek M3U listelerinin kanallari (ExtraPlaylists) Xtream degil: izleme siniri, yedek hesap ve
+        // dogrudan oynatma kurallari uygulanmaz, Jellyfin kendisi oynatir.
         if (item is LiveTvChannel)
         {
-            return true;
+            return !ExtraPlaylists.IsExtra(item);
         }
 
         return item != null && !item.ChannelId.Equals(Guid.Empty)

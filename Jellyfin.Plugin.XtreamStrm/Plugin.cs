@@ -47,6 +47,15 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <summary>Secili kanallarin secilmeyen kategorilerdeki diger surumleri (yedek kanal icin).</summary>
     public string LiveFallbacksPath => Path.Combine(DataFolderPath, "live-fallbacks.json");
 
+    /// <summary>Ek M3U listelerinden secilen ve acilan kanallar (ikinci M3U tuner'i bu dosyayi okur).</summary>
+    public string ExtraM3uPath => Path.Combine(DataFolderPath, "extra.m3u");
+
+    /// <summary>Ek kanallarin gruplari ve numara araliklari (kumanda betigi icin, LiveCategories'e eklenir).</summary>
+    public string ExtraCategoriesPath => Path.Combine(DataFolderPath, "extra-categories.json");
+
+    /// <summary>Ek listelerin son alinan kanallari (liste alinamazsa eskisiyle devam edilir).</summary>
+    public string ExtraStatePath => Path.Combine(DataFolderPath, "extra-state.json");
+
     /// <summary>Secili kanallara suzulmus yayin akisi (XMLTV).</summary>
     public string LiveEpgPath => Path.Combine(DataFolderPath, "epg.xml");
 

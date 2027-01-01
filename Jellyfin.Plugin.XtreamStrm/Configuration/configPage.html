@@ -61,7 +61,7 @@
                     <button is="emby-button" type="button" id="xsAddBackup" class="raised"><span>Hesap ekle</span></button>
                     <button is="emby-button" type="button" id="xsTestBackups" class="raised"><span>Kaydet ve yedek hesapları dene</span></button>
                 </div>
-                <div id="xsBackupResult" class="fieldDescription" style="margin:.8em 0;white-space:pre-line;"></div>
+                <div id="xsBackupResult" class="fieldDescription" style="margin:.8em 0;white-space:pre-line !important;"></div>
 
                 <h3>Klasörler</h3>
                 <div class="inputContainer">
@@ -162,6 +162,15 @@
                     <span>İzlerken liste (ekranın solunda kanallar, filmler, bölümler)</span>
                 </label>
                 <div class="fieldDescription" style="margin-bottom:1.5em;">TV'de canlı kanal izlerken Sol ok, film ya da dizi izlerken Yukarı ok (alt çubuk kapalıyken) listeyi açar; Sarı tuş hepsinde açar. Bilgisayarda S tuşu açar. İkisinde de işaretçiyi (fareyi) oynatınca, telefon ve tablette ekrana dokununca sol kenarda çıkan düğmeye basabilirsiniz. Jellyfin Android uygulamasında canlı kanallarda ayarsız çalışır; film ve dizide uygulamanın istemci ayarlarından oynatıcı türü "Web oynatıcı" seçilirse görünür. Önce Xtream kategorisi, sonra kanal ya da film seçilir; dizide sezonlar ve bölümler gelir. OK açar, Geri kapatır. Listenin başında arama, favoriler, son izlenenler ve (film ve dizide) bu hafta eklenenler durur; favoriye eklemek için kalbe basın, kumandada OK tuşunu basılı tutun ya da Yeşil tuşa basın.</div>
+
+                <h3>Ek M3U listeleri (ücretsiz kanallar)</h3>
+                <div class="fieldDescription" style="margin-bottom:1em;">Xtream olmayan M3U listelerindeki kanallar (ör. ücretsiz yayın yapan kanallar) Canlı TV'ye, Xtream kanallarının arkasına eklenir (5001'den başlar). Bağlantıyı girip <b>Grupları getir</b>'e basın, istediğiniz grupları (ör. ülkeler) seçin ve <b>Kaydet ve listeleri uygula</b>'ya basın. Her kanal bir kez denenir, açılmayanlar eklenmez; her gece yeniden denenir, düzelen geri gelir. Bu kanallarda izleme sınırı sorusu ve yedek hesaba geçiş yoktur; yayını Jellyfin aktarır.</div>
+                <div id="xsExtras"></div>
+                <div style="margin-top:.6em;">
+                    <button is="emby-button" type="button" id="xsAddExtra" class="raised"><span>Liste ekle</span></button>
+                    <button is="emby-button" type="button" id="xsApplyExtras" class="raised"><span>Kaydet ve listeleri uygula</span></button>
+                </div>
+                <div id="xsExtraResult" class="fieldDescription" style="margin:.8em 0;white-space:pre-line !important;"></div>
 
                 <h3>Film ve dizi sayfası</h3>
                 <label class="checkboxContainer">
@@ -442,6 +451,134 @@
                 });
             }
 
+            var extras = [];
+
+            function renderExtras(page) {
+                var box = $(page, '#xsExtras');
+                box.innerHTML = '';
+                if (!extras.length) {
+                    box.textContent = 'Ek liste eklenmedi.';
+                    return;
+                }
+                extras.forEach(function (x, i) {
+                    var row = document.createElement('div');
+                    row.style.border = '1px solid rgba(255,255,255,.15)';
+                    row.style.borderRadius = '.4em';
+                    row.style.padding = '.8em';
+                    row.style.marginBottom = '.8em';
+                    var head = document.createElement('div');
+                    head.style.fontWeight = 'bold';
+                    head.style.marginBottom = '.4em';
+                    head.textContent = (i + 1) + '. liste';
+                    row.appendChild(head);
+                    function field(label, key, placeholderText) {
+                        var wrap = document.createElement('div');
+                        wrap.className = 'inputContainer';
+                        wrap.style.marginBottom = '.6em';
+                        var l = document.createElement('label');
+                        l.className = 'inputLabel';
+                        l.textContent = label;
+                        var input = document.createElement('input');
+                        input.type = 'text';
+                        input.className = 'emby-input';
+                        input.value = x[key];
+                        input.placeholder = placeholderText;
+                        input.addEventListener('input', function () { x[key] = input.value; });
+                        wrap.appendChild(l);
+                        wrap.appendChild(input);
+                        row.appendChild(wrap);
+                        return input;
+                    }
+                    field('Adı', 'Name', 'M3U ' + (i + 1));
+                    var urlIn = field('M3U bağlantısı', 'Url', 'https://.../playlist.m3u8');
+                    urlIn.addEventListener('change', function () { x.list = null; renderExtras(page); });
+
+                    var info = document.createElement('div');
+                    info.className = 'fieldDescription';
+                    info.style.margin = '.2em 0 .6em';
+                    row.appendChild(info);
+                    function summary() {
+                        info.textContent = x.Groups.length ? 'Seçili gruplar: ' + x.Groups.join(', ') : 'Grup seçilmedi; bu listeden kanal gelmez.';
+                    }
+                    summary();
+
+                    if (x.list) {
+                        var search = document.createElement('input');
+                        search.type = 'text';
+                        search.className = 'emby-input';
+                        search.placeholder = 'Grup ara (ör. Turkey)';
+                        search.style.marginBottom = '.4em';
+                        row.appendChild(search);
+                        var list = document.createElement('div');
+                        list.style.maxHeight = '18em';
+                        list.style.overflowY = 'auto';
+                        list.style.border = '1px solid rgba(255,255,255,.1)';
+                        list.style.padding = '.4em';
+                        list.style.marginBottom = '.6em';
+                        var labels = [];
+                        x.list.forEach(function (g) {
+                            var lab = document.createElement('label');
+                            lab.style.display = 'block';
+                            lab.style.margin = '.15em 0';
+                            var cb = document.createElement('input');
+                            cb.type = 'checkbox';
+                            cb.style.marginRight = '.6em';
+                            cb.checked = x.Groups.indexOf(g.name) >= 0;
+                            cb.addEventListener('change', function () {
+                                var at = x.Groups.indexOf(g.name);
+                                if (cb.checked && at < 0) { x.Groups.push(g.name); }
+                                if (!cb.checked && at >= 0) { x.Groups.splice(at, 1); }
+                                summary();
+                            });
+                            lab.appendChild(cb);
+                            lab.appendChild(document.createTextNode(g.name + ' (' + g.count + ' kanal)'));
+                            lab.setAttribute('data-name', g.name.toLowerCase());
+                            list.appendChild(lab);
+                            labels.push(lab);
+                        });
+                        search.addEventListener('input', function () {
+                            var q = search.value.toLowerCase().replace(/^\s+|\s+$/g, '');
+                            labels.forEach(function (lab) { lab.style.display = !q || lab.getAttribute('data-name').indexOf(q) >= 0 ? 'block' : 'none'; });
+                        });
+                        row.appendChild(list);
+                    }
+
+                    var on = document.createElement('label');
+                    on.style.display = 'block';
+                    on.style.margin = '.4em 0';
+                    var en = document.createElement('input');
+                    en.type = 'checkbox';
+                    en.checked = x.Enabled;
+                    en.style.marginRight = '.6em';
+                    en.addEventListener('change', function () { x.Enabled = en.checked; });
+                    on.appendChild(en);
+                    on.appendChild(document.createTextNode('Bu listeyi kullan'));
+                    row.appendChild(on);
+
+                    function button(text, action) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.setAttribute('is', 'emby-button');
+                        btn.className = 'raised';
+                        btn.textContent = text;
+                        btn.style.marginRight = '.5em';
+                        btn.addEventListener('click', action);
+                        row.appendChild(btn);
+                    }
+                    button('Grupları getir', function () {
+                        if (!x.Url.replace(/^\s+|\s+$/g, '')) { info.textContent = 'Önce M3U bağlantısını girin.'; return; }
+                        info.textContent = 'Liste alınıyor…';
+                        api('XtreamStrm/ExtraM3u/Groups?url=' + encodeURIComponent(x.Url.replace(/^\s+|\s+$/g, ''))).then(function (r) {
+                            if (!r || !r.ok) { info.textContent = (r && r.message) || 'Liste alınamadı.'; return; }
+                            x.list = r.groups;
+                            renderExtras(page);
+                        }, function () { info.textContent = 'Liste alınamadı.'; });
+                    });
+                    button('Sil', function () { extras.splice(i, 1); renderExtras(page); });
+                    box.appendChild(row);
+                });
+            }
+
             function checkedIds(page, boxId) {
                 var boxes = page.querySelectorAll('#' + boxId + ' input[type=checkbox]');
                 if (!boxes.length) { return selected[boxId]; } // liste yüklenmediyse kayıtlı seçim korunur
@@ -493,6 +630,10 @@
                         return { Name: b.Name || '', BaseUrl: b.BaseUrl || '', Username: b.Username || '', Password: b.Password || '', MaxConnections: b.MaxConnections || 0, Enabled: b.Enabled !== false };
                     });
                     renderBackups(page);
+                    extras = (c.ExtraM3us || []).map(function (x) {
+                        return { Name: x.Name || '', Url: x.Url || '', Groups: (x.Groups || []).slice(), Enabled: x.Enabled !== false, list: null };
+                    });
+                    renderExtras(page);
                     $(page, '#xsMoviesPath').value = c.MoviesPath || '';
                     $(page, '#xsSeriesPath').value = c.SeriesPath || '';
                     $(page, '#xsSyncMovies').checked = !!c.SyncMovies;
@@ -556,6 +697,9 @@
                     c.ShowSwitchMessages = $(page, '#xsShowMessages').checked;
                     c.BackupAccounts = backups.filter(function (b) { return b.BaseUrl.trim() && b.Username.trim(); }).map(function (b) {
                         return { Name: b.Name.trim(), BaseUrl: b.BaseUrl.trim(), Username: b.Username.trim(), Password: b.Password, MaxConnections: Math.max(0, parseInt(b.MaxConnections, 10) || 0), Enabled: !!b.Enabled };
+                    });
+                    c.ExtraM3us = extras.filter(function (x) { return x.Url.trim(); }).map(function (x) {
+                        return { Name: x.Name.trim(), Url: x.Url.trim(), Groups: x.Groups.slice(), Enabled: !!x.Enabled };
                     });
                     c.MoviesPath = $(page, '#xsMoviesPath').value.trim() || '/data/movies';
                     c.SeriesPath = $(page, '#xsSeriesPath').value.trim() || '/data/tvshows';
@@ -649,6 +793,22 @@
                     out.textContent = (r.ok ? '✔ ' : '✖ ') + r.message;
                     if (r.ok) { loadCats(page, true); }
                 }).catch(function () { out.textContent = '✖ İstek başarısız.'; });
+            });
+
+            $(page, '#xsAddExtra').addEventListener('click', function () {
+                extras.push({ Name: '', Url: '', Groups: [], Enabled: true, list: null });
+                renderExtras(page);
+            });
+
+            $(page, '#xsApplyExtras').addEventListener('click', function () {
+                var out = $(page, '#xsExtraResult');
+                out.textContent = 'Kaydediliyor ve kanallar deneniyor; kanal sayısına göre birkaç dakika sürebilir…';
+                save(page, true).then(function () { return api('XtreamStrm/ExtraM3u/Apply', 'POST-JSON'); }).then(function (r) {
+                    var lines = (r && r.lines) || [];
+                    lines.push('Canlı TV\'ye eklenen ek kanal: ' + ((r && r.channels) || 0) + '.');
+                    if (r && r.guide) { lines.push('Canlı TV listesi yenileniyor; kanallar birkaç dakika içinde görünür.'); }
+                    out.textContent = lines.join('\n');
+                }, function () { out.textContent = 'Uygulanamadı (sunucu yanıt vermedi).'; });
             });
 
             $(page, '#xsAddBackup').addEventListener('click', function () {

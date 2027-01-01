@@ -159,7 +159,7 @@ public partial class LiveBackupSource : IMediaSourceProvider
         return source;
     }
 
-    private static string Hash(string value) =>
+    internal static string Hash(string value) =>
         new Guid(MD5.HashData(Encoding.Unicode.GetBytes(value))).ToString("N", CultureInfo.InvariantCulture);
 
     /// <summary>Yayini ffmpeg adresten kendisi okur (Jellyfin'in paylasimsiz M3U yayini gibi); burada tutulan bir sey yok.</summary>

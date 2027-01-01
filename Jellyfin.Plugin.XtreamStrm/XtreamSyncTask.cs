@@ -27,6 +27,7 @@ public class XtreamSyncTask : IScheduledTask
     private readonly IServerConfigurationManager _configurationManager;
     private readonly ITaskManager _taskManager;
     private readonly ITunerHostManager _tunerHostManager;
+    private bool _guideQueued;
     private StreamLinks? _links;
     private TmdbTitles? _tmdb;
 
@@ -65,6 +66,7 @@ public class XtreamSyncTask : IScheduledTask
 
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        _guideQueued = false;
         var plugin = Plugin.Instance ?? throw new InvalidOperationException("Eklenti yuklenmedi.");
         var cfg = plugin.Configuration;
 
@@ -170,6 +172,30 @@ public class XtreamSyncTask : IScheduledTask
             error ??= "Canli TV: " + ex.Message;
         }
 
+        // Ek M3U listeleri (Xtream'e istek gitmez): kanallar yeniden denenir, acilmayanlar cikar, duzelenler geri gelir.
+        try
+        {
+            var extra = await ExtraPlaylists.RunAsync(_httpClientFactory, _configurationManager, _libraryManager, cfg, plugin, _logger, cancellationToken).ConfigureAwait(false);
+            if (extra.Channels > 0 || extra.Lines.Count > 0)
+            {
+                liveText += $" Ek M3U kanali: {extra.Channels}.";
+            }
+
+            if (extra.Changed)
+            {
+                QueueGuideRefresh();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            SaveManifest(plugin, manifest, run, false, false, "Senkronizasyon iptal edildi.");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Xtream STRM: ek M3U listeleri guncellenemedi: {Error}", ex.Message);
+        }
+
         // Yedek hesaplarin film/dizi/kanal listesi (hesap basina 3 istek); alinamayan liste eskisiyle kalir.
         if (BackupAccounts.Enabled(cfg))
         {
@@ -236,6 +262,13 @@ public class XtreamSyncTask : IScheduledTask
     /// <summary>Jellyfin'in kendi "Rehberi Yenile" gorevini kuyruga alir (kanal listesi ve EPG yeniden okunur).</summary>
     private void QueueGuideRefresh()
     {
+        // Canli TV ve ek listeler ayni calismada bir kez (iki kez kuyruga alinirsa rehber iki kez yenilenir).
+        if (_guideQueued)
+        {
+            return;
+        }
+
+        _guideQueued = true;
         try
         {
             var worker = _taskManager.ScheduledTasks.FirstOrDefault(t => t.ScheduledTask.Key == "RefreshGuide");
