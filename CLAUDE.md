@@ -120,6 +120,10 @@ Gerekçe doğmadan yeniden açma; değiştirmek gerekiyorsa nedenini söyleyip s
 - İndirilen bölüm ayrı bir yerde değil, aynı dizinin içinde görünür (12.12.2026).
 - İngilizce kalan açıklamalar Türkçeye çevrilir (12.12.2026).
 - Sunucudaki her şey geceleri kendiliğinden güncellenir; Jellyfin hariç (11.12.2026).
+- Birden çok Xtream hesabı: ana hesap + sıralı yedek hesaplar. Aynı içerik tek kart; açılışta yeri olan hesap, hepsi doluysa "İzleme sınırı dolu" sorusu (01.01.2027, 1.6.0.0).
+- Yedek hesaplardaki içerik de kütüphaneye gelir; her yedek hesabın kategorileri ayrı seçilir, seçilmeyen gelmez. Öncelik ana hesap, sonra yedeklerin sırası (01.01.2027).
+- Bir yedek hesap 3 gece üst üste açılmazsa ondan gelen içerik kütüphaneden kalkar; kısa arızada hiçbir şey silinmez (01.01.2027).
+- İndirilen kopya, içerik yalnızca bir yedek hesaba gelince ancak o hesabın bitişine 30 günden fazla varsa silinir (01.01.2027).
 
 ## Belgeler
 

@@ -429,7 +429,15 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- Yedek hesaplar (1.6.0.0) 2. adım: yalnızca yedek hesaplarda olan film, dizi, eksik bölüm ve kanalları kütüphaneye eklemek, hesap başına kategori seçimi. Senkronizasyonun büyük değişikliği; ayrı tasarlanacak (`.strm`'nin hangi hesaba ait olduğu, aynı içeriğin tekilleştirilmesi, silme kuralları).
+- **Yedek hesap içeriği (2. adım), tasarım kabul edildi 01.01.2027:**
+  - Görünüm: Filmler/Diziler'de tek kart (aynı içerik iki hesapta varsa öndeki hesap sahip, diğeri yedek bağlantı); ana hesapta eksik bölümler aynı dizinin içinde; Canlı TV'de yalnızca yedekte olan kanallar ana hesabın bloklarından sonra (ör. 1001'den); Xtream kutularında yedek kategorileri hesap adıyla ("Yedek 1 · SİNEMA").
+  - Ayar: her yedek hesap satırında "Kategorileri seç" (film, dizi, canlı); "Kaydet ve yedek hesapları dene" önce ne ekleneceğini sayar ("ana hesapta olmayan N film, N dizi, N bölüm, N kanal").
+  - Eşleme 1. adımın kuralları (TMDb, yoksa ad+yıl; bölüm dizi+SxxEyy); emin olunmazsa ayrı içerik.
+  - Sahiplik dosyada: imzalı adrese hesap anahtarı eklenir (`/XtreamStrm/Play/{imza}/{hesap}/movie/...`, imza hesabı da kapsar); ana hesabın mevcut adresleri değişmez. Doğrudan adres modunda yedeğin adresi yazılır. Sahip değişince (ana hesaba geldi, yedekten kalktı) aynı yoldaki dosyanın içeriği değişir, öğe ve izlenme durumu korunur.
+  - Silme: `Manifest`'e hesap bilgisi; listesi alınamayan hesabın dosyalarına dokunulmaz; hesap 3 gece üst üste açılmazsa ya da ayarlardan silinirse içeriği kalkar.
+  - Maliyet: yedek başına gecede ~7 istek (kategoriler 3, listeler 3, bölümler tek M3U; `get.php` kapalı sağlayıcıda dizi başına `get_series_info`, gecelik sınırla). Kütüphane büyümesi (8 GB RAM, tarama süresi) önizleme sayılarıyla kullanıcıyla değerlendirilecek; gerçek boyutta (10 bin+ öğe) yalıtılmış denenecek.
+  - `yer-ac.py` (sunucu betiği, değişiklik öncesi sorulacak): içerik yalnızca yedek hesaptaysa indirilen kopya, hesabın `exp_date`'ine 30 günden fazla varsa silinir.
+  - Aşamalar: (a) filmler, diziler, eksik bölümler; (b) canlı kanallar ve Xtream kutuları. Her biri ayrı sürüm.
 - Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
 - "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
 
