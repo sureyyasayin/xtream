@@ -41,6 +41,10 @@ $stamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $manifestPath = "$repo\manifest.json"
 $m = [IO.File]::ReadAllText($manifestPath)
 if ($m.Contains("`"version`": `"$Version`"")) { throw "manifest.json icinde $Version zaten var" }
+# Eklenti karti resmi: Jellyfin depodan kurarken imageUrl'deki resmi eklenti klasorune indirir
+if (-not $m.Contains("`"imageUrl`"")) {
+    $m = $m.Replace("    `"category`": `"General`",", "    `"category`": `"General`",`n    `"imageUrl`": `"https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png`",")
+}
 $entry = @"
     "versions": [
       {
@@ -81,12 +85,14 @@ $meta = @"
   "timestamp": "$stamp",
   "version": "$Version",
   "status": "Active",
+  "imagePath": "logo.png",
   "autoUpdate": true,
   "assemblies": []
 }
 "@
 $metaFile = "$tmp\meta.json"; [IO.File]::WriteAllText($metaFile, $meta.Replace("`r", ""), $utf8)
 & $pscp -batch -q -hostkey $HostKey -pw $Password $metaFile "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json"
+& $pscp -batch -q -hostkey $HostKey -pw $Password "$repo\images\logo.png" "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/logo.png"
 $pd = "$RemoteRoot/config/jellyfin/data/plugins"
-Remote "docker stop jellyfin >/dev/null && rm -rf $pd/Xtream\ STRM_* && mkdir -p '$pd/Xtream STRM_$Version' && cp $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/Jellyfin.Plugin.XtreamStrm.dll $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json '$pd/Xtream STRM_$Version/' && docker start jellyfin >/dev/null && sleep 25 && docker logs --since 1m jellyfin 2>&1 | grep -E 'Loaded plugin: Xtream|FTL|Startup complete' | cut -c1-200"
+Remote "docker stop jellyfin >/dev/null && rm -rf $pd/Xtream\ STRM_* && mkdir -p '$pd/Xtream STRM_$Version' && cp $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/Jellyfin.Plugin.XtreamStrm.dll $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/logo.png '$pd/Xtream STRM_$Version/' && docker start jellyfin >/dev/null && sleep 25 && docker logs --since 1m jellyfin 2>&1 | grep -E 'Loaded plugin: Xtream|FTL|Startup complete' | cut -c1-200"
 "Yayinlandi: $Version (md5 $md5)"

@@ -83,6 +83,7 @@ Onaylı olsa bile yeniden başlatmadan, kurmadan ya da tarama başlatmadan hemen
 - Davranış değişikliğinde üçüncü hane, büyük özellikte ikinci hane artar.
 - Changelog tek satır, ASCII, kullanıcının anlayacağı dilde: ne değişti, varsayılan açık mı.
 - `manifest.json` ve `releases/` elle düzenlenmez; md5 tutmazsa Jellyfin kurulumu reddeder.
+- Eklenti kartı resmi `images/logo.png` (eklentiye özgü çizim; Xtream Codes logosu kullanılmaz, depo herkese açık). `release.ps1` liste başlığına `imageUrl` ekler, kurulumda `logo.png` ve `meta.json` `imagePath` yazar.
 - Jellyfin paket sürümü, `targetAbi` ve sunucudaki Jellyfin sürümü aynı olmalıdır (şu an 12.4).
 
 ## Tasarım ilkeleri
