@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.7.0 | 02.01.2027 | Adres alanına M3U bağlantısı yapıştırınca adres, kullanıcı adı ve şifre ondan alınır |
 | 1.6.6.0 | 01.01.2027 | "İzleme sınırı dolu" penceresinde hangi hesaptan açılacağı seçilir |
 | 1.6.5.0 | 01.01.2027 | "İzleme sınırı dolu" penceresi her hesabın durumunu yazar |
 | 1.6.4.0 | 01.01.2027 | https adresle açılan tarayıcıda canlı kanal da ana hesap doluyken yedek hesaptan açılır |
@@ -49,6 +50,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.7.0 — M3U bağlantısından hesap
+
+- İstek: sağlayıcının verdiği M3U bağlantısından Xtream bilgilerinin kendiliğinden alınması. Kullanıcı ayrıca düz (Xtream olmayan) M3U listesi ya da listedeki film/dizileri istemedi ("yalnızca bu yeter", 02.01.2027).
+- Yapılan: ana ve yedek hesapların adres alanına `.../get.php?username=K&password=S&type=m3u_plus...` (ya da `player_api.php`, `xmltv.php`) veya bir yayın adresi (`.../live/K/S/123.ts`, `.../K/S/123`) yapıştırılınca adres, kullanıcı adı ve şifre alanlara yazılır, altında "Bağlantıdan … alındı" çıkar (`configPage.html` `parseLink`). Aynı kural sunucuda, ayar kaydedilirken de uygulanır (`XtreamClient.ParseLink`, `Plugin.UpdateConfiguration`).
+- Ayar yok.
+- Test: 9 örnek bağlantıda ayrıştırma (kodlu şifre `%40`, alt klasörlü adres, yayın adresleri; hesapsız ve boş kullanıcılı bağlantı dokunulmadan). Yalıtılmış Jellyfin 12.4 + sahte sağlayıcı: API ile yalnızca bağlantı kaydedilince ana hesap ve yedek (yayın adresiyle) doğru yazıldı, bağlantı testi, kategoriler ve yedek hesap denemesi geçti. Chrome'da ayar sayfası: ana hesaba M3U, yedek hesaba yayın bağlantısı yazılınca alanlar doldu, kaydedilen ayar doğru.
 
 ## 1.6.6.0 — Dolu penceresinde hesap seçimi
 

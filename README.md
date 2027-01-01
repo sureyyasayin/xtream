@@ -7,7 +7,7 @@ Kendi Xtream hesabınızdaki film, dizi ve canlı TV kanallarını Jellyfin'e ek
 ## Gereksinimler
 
 - **Jellyfin 12.4** veya üzeri (Docker ya da doğrudan kurulum).
-- Bir Xtream (Xtream Codes API) hesabı: sunucu adresi, kullanıcı adı ve şifre.
+- Bir Xtream (Xtream Codes API) hesabı: sunucu adresi, kullanıcı adı ve şifre ya da sağlayıcının verdiği M3U bağlantısı (`.../get.php?username=...&password=...`).
 
 ## Kurulum
 
@@ -24,7 +24,7 @@ Yeni sürümler aynı depodan gelir; Jellyfin eklentiyi kendiliğinden güncelle
 ## Kullanım
 
 1. **Kontrol Paneli → Eklentiler → Xtream STRM** sayfasını açın.
-2. Xtream adresini (ör. `http://sunucu.com:8080`), kullanıcı adını ve şifreyi girip **Kaydet ve bağlantıyı test et**'e basın.
+2. Xtream adresini (ör. `http://sunucu.com:8080`), kullanıcı adını ve şifreyi girip **Kaydet ve bağlantıyı test et**'e basın. Sağlayıcı yalnızca M3U bağlantısı verdiyse onu adres alanına yapıştırmanız yeter: adres, kullanıcı adı ve şifre bağlantıdan alınıp alanlara yazılır (bir kanalın yayın adresi de olur, ör. `http://sunucu.com:8080/live/kullanici/sifre/123.ts`). Yedek hesaplarda da aynıdır.
 3. Açılan listelerden istediğiniz film, dizi ve canlı TV kategorilerini işaretleyin. Seçim yapılmayan türden içerik alınmaz.
 4. Film ve dizi klasörlerinin, Jellyfin'deki film ve dizi kütüphanelerinizin klasörleri olduğunu kontrol edin. Varsayılanlar `/data/movies` ve `/data/tvshows`'dur; kütüphaneleriniz başka klasördeyse bunları değiştirin (Docker'da container içindeki yolu yazın).
 5. **Kaydet ve şimdi senkronize et**'e basın. İlerleme **Zamanlanmış Görevler** altında görünür.

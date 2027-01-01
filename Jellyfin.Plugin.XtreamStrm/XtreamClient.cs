@@ -38,6 +38,68 @@ public sealed class XtreamClient
 
     public bool IsConfigured => _base.Length > 0 && _user.Length > 0 && _pass.Length > 0;
 
+    /// <summary>
+    /// M3U ya da yayin baglantisindan hesap: ".../get.php?username=K&amp;password=S&amp;type=m3u_plus" (player_api.php,
+    /// xmltv.php de) ya da ".../live|movie|series/K/S/123.ts", ".../K/S/123". Hesap bulunamazsa null.
+    /// </summary>
+    public static (string BaseUrl, string User, string Pass)? ParseLink(string? url)
+    {
+        var u = (url ?? string.Empty).Trim();
+        if (!Uri.TryCreate(u.Contains("://", StringComparison.Ordinal) ? u : "http://" + u, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        string? user = null, pass = null;
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = part.IndexOf('=', StringComparison.Ordinal);
+            if (eq <= 0)
+            {
+                continue;
+            }
+
+            var key = part[..eq];
+            var value = Uri.UnescapeDataString(part[(eq + 1)..]).Trim();
+            if (key.Equals("username", StringComparison.OrdinalIgnoreCase))
+            {
+                user = value;
+            }
+            else if (key.Equals("password", StringComparison.OrdinalIgnoreCase))
+            {
+                pass = value;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(user) && !string.IsNullOrEmpty(pass))
+        {
+            return (NormalizeBaseUrl(u), user, pass);
+        }
+
+        // Yayin adresi: kok + [live|movie|series/]kullanici/sifre/numara[.uzanti]
+        var seg = uri.AbsolutePath.Trim('/').Split('/');
+        var root = uri.GetLeftPart(UriPartial.Authority);
+        if (seg.Length >= 3 && IsStreamId(seg[^1]))
+        {
+            var prefixed = seg.Length == 4 && seg[0] is "live" or "movie" or "series";
+            if (prefixed || seg.Length == 3)
+            {
+                var s = prefixed ? 1 : 0;
+                return (root, Uri.UnescapeDataString(seg[s]), Uri.UnescapeDataString(seg[s + 1]));
+            }
+        }
+
+        return null;
+
+        static bool IsStreamId(string last)
+        {
+            var dot = last.IndexOf('.', StringComparison.Ordinal);
+            var id = dot < 0 ? last : last[..dot];
+            return id.Length is > 0 and <= 12 && id.All(char.IsAsciiDigit);
+        }
+    }
+
     /// <summary>Kullanici tam adres (player_api.php / get.php) yapistirsa bile sunucu kokunu cikarir.</summary>
     public static string NormalizeBaseUrl(string? url)
     {

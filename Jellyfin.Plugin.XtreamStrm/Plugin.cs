@@ -58,6 +58,23 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             incoming.StreamSecret = Configuration.StreamSecret;
         }
 
+        // Adres alanina M3U baglantisi yapistirilmissa hesap ondan alinir (ana ve yedek hesaplar).
+        if (configuration is PluginConfiguration cfg)
+        {
+            if (XtreamClient.ParseLink(cfg.BaseUrl) is { } main)
+            {
+                (cfg.BaseUrl, cfg.Username, cfg.Password) = main;
+            }
+
+            foreach (var b in cfg.BackupAccounts ?? Array.Empty<BackupAccount>())
+            {
+                if (b != null && XtreamClient.ParseLink(b.BaseUrl) is { } backup)
+                {
+                    (b.BaseUrl, b.Username, b.Password) = backup;
+                }
+            }
+        }
+
         base.UpdateConfiguration(configuration);
     }
 
