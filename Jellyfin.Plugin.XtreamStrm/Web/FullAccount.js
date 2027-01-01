@@ -1,5 +1,8 @@
 /*
- * Xtream STRM - izleme siniri doluyken soru (AskWhenFull).
+ * Xtream STRM - izleme siniri doluyken soru (AskWhenFull) ve yedege gecis mesaji.
+ *
+ * Yanitta "XtreamNote" varsa (yedek hesaba ya da yedek kanala gecildi, kanal acilmadi) mesaj oynaticinin
+ * ustunde birkac saniye gosterilir. Sunucunun mesaj komutu LG TV uygulamasinda hic gorunmuyor.
  *
  * Oynatma bilgisi istegine "xtreamAsk=1" eklenir. Xtream hesaplarinin hepsi doluysa sunucu Jellyfin'e ve
  * saglayiciya hic gitmeden "dolu" der (XtreamBusy). Burada sorulur:
@@ -27,17 +30,40 @@
      * Sunucuya "sorabilirim" isaretiyle sorar; hesaplar doluysa soruyu gosterir, secime gore durdurup yeniden
      * sorar ya da "yine de ac" der. doFetch(url) -> Promise<Response>. Sonuc oynaticiya verilecek yanittir.
      */
+    function isJson(resp) {
+        return resp && resp.status === 200 && (resp.headers.get('Content-Type') || '').indexOf('json') >= 0;
+    }
+
+    // Son yanittaki mesaj gosterilir; yanit aynen doner.
+    function withNote(resp) {
+        if (!isJson(resp)) {
+            return resp;
+        }
+
+        return resp.clone().json().then(function (data) {
+            if (data && data.XtreamNote && !data.XtreamBusy) {
+                note(String(data.XtreamNote));
+            }
+            return resp;
+        }, function () {
+            return resp;
+        });
+    }
+
     function flow(url, doFetch) {
         var asked = addParam(url, 'xtreamAsk=1');
 
         function run(u) {
             return doFetch(u).then(function (resp) {
-                if (!resp || resp.status !== 200 || (resp.headers.get('Content-Type') || '').indexOf('json') < 0) {
+                if (!isJson(resp)) {
                     return resp;
                 }
 
                 return resp.clone().json().then(function (data) {
                     if (!data || !data.XtreamBusy) {
+                        if (data && data.XtreamNote) {
+                            note(String(data.XtreamNote));
+                        }
                         return resp;
                     }
 
@@ -47,7 +73,7 @@
                         }
 
                         if (choice.type === 'force') {
-                            return doFetch(addParam(u, 'xtreamForce=1'));
+                            return doFetch(addParam(u, 'xtreamForce=1')).then(withNote);
                         }
 
                         return stop(choice.sessionId).then(function () {
@@ -188,6 +214,40 @@
             }
             xhr.dispatchEvent(ev);
         });
+    }
+
+    var noteBox = null;
+    var noteTimer = null;
+
+    /** Oynaticinin ustunde, ust ortada 8 sn kalan bilgi (tiklamayi ve tuslari engellemez). */
+    function note(text) {
+        if (!document.body) {
+            return;
+        }
+
+        if (!noteBox) {
+            noteBox = document.createElement('div');
+            noteBox.setAttribute('style', 'position:fixed;top:6%;left:0;right:0;z-index:100002;text-align:center;pointer-events:none;');
+            var inner = document.createElement('div');
+            inner.setAttribute('style', 'display:inline-block;max-width:80%;background:rgba(0,0,0,.82);color:#fff;padding:.7em 1.2em;'
+                + 'border-radius:.5em;font-size:1.25em;line-height:1.4;box-shadow:0 0 1.5em rgba(0,0,0,.5);');
+            noteBox.appendChild(inner);
+        }
+
+        noteBox.firstChild.textContent = text;
+        if (!noteBox.parentNode) {
+            document.body.appendChild(noteBox);
+        }
+
+        if (noteTimer) {
+            clearTimeout(noteTimer);
+        }
+        noteTimer = setTimeout(function () {
+            if (noteBox && noteBox.parentNode) {
+                noteBox.parentNode.removeChild(noteBox);
+            }
+            noteTimer = null;
+        }, 8000);
     }
 
     function stop(sessionId) {

@@ -314,6 +314,27 @@ public partial class LiveDirectPlayMiddleware
         var changed = 0;
         string? name = null;
 
+        // Cihazda eklentinin betigi varsa mesaj yanitta gider (XtreamNote), betik oynaticinin ustunde gosterir;
+        // LG TV uygulamasi sunucunun gonderdigi mesaj komutunu hic kabul etmiyor.
+        var ui = context.Request.Query.ContainsKey("xtreamAsk");
+        string? note = null;
+        void Say(string id, System.Net.IPAddress? ip, string text)
+        {
+            if (!cfg.ShowSwitchMessages)
+            {
+                return;
+            }
+
+            if (ui)
+            {
+                note = text;
+            }
+            else
+            {
+                LiveFallback.Notify(sessionManager, id, ip, text, _logger, MessageDelay);
+            }
+        }
+
         foreach (var source in sources)
         {
             var path = source["Path"]?.GetValue<string>();
@@ -338,15 +359,15 @@ public partial class LiveDirectPlayMiddleware
                     var text = r.ProviderBusy
                         ? "Sağlayıcı kanal açmayı kısa süreliğine durdurdu (kanallar çok hızlı değiştirilmiş olabilir). 1 dakika bekleyip tekrar deneyin."
                         : $"{r.OriginalName ?? "Bu kanal"} şu an sağlayıcıda açılmıyor{(r.OriginalName == null ? string.Empty : " ve açılan bir yedeği yok")}. Biraz sonra tekrar deneyin.";
-                    LiveFallback.Notify(sessionManager, id, clientIp, text, _logger, MessageDelay);
+                    Say(id, clientIp, text);
                 }
                 else if (r.Note != null)
                 {
-                    LiveFallback.Notify(sessionManager, id, clientIp, r.Note, _logger, MessageDelay);
+                    Say(id, clientIp, r.Note);
                 }
                 else if (r.FallbackName != null)
                 {
-                    LiveFallback.Notify(sessionManager, id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.", _logger, MessageDelay);
+                    Say(id, clientIp, $"{r.OriginalName} şu an sağlayıcıda açılmıyor; yerine {r.FallbackName} açıldı.");
                 }
             }
 
@@ -385,6 +406,11 @@ public partial class LiveDirectPlayMiddleware
         if (changed == 0)
         {
             return null;
+        }
+
+        if (note != null)
+        {
+            root["XtreamNote"] = note;
         }
 
         _logger.LogInformation(

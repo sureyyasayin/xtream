@@ -315,6 +315,11 @@ public static partial class LiveFallback
     /// <summary>Kanali isteyen cihaza (yoksa ayni adresten bagli cihazlara) kisa mesaj gosterir.</summary>
     public static void Notify(ISessionManager sessionManager, string requestedStreamId, IPAddress? clientIp, string text, ILogger logger, TimeSpan delay)
     {
+        if (Plugin.Instance?.Configuration.ShowSwitchMessages == false)
+        {
+            return;
+        }
+
         var now = DateTime.UtcNow;
         string? deviceId = Requests.TryGetValue(requestedStreamId, out var r) && r.At > now.AddMinutes(-2) ? r.DeviceId : null;
         var ip = clientIp is { IsIPv4MappedToIPv6: true } ? clientIp.MapToIPv4() : clientIp;

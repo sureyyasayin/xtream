@@ -40,7 +40,7 @@ public class LiveTvRemoteController : ControllerBase
     {
         Response.Headers.CacheControl = "no-cache";
         var cfg = Plugin.Instance?.Configuration;
-        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo || cfg.FavoriteEpisodes || cfg.LiveReconnect || cfg.AskWhenFull))
+        if (cfg == null || !(cfg.LiveRemoteControl || cfg.LiveChannelList || cfg.OpenLibraryCard || cfg.TvDirectPlay || cfg.Themes || cfg.DetailInfo || cfg.FavoriteEpisodes || cfg.LiveReconnect || cfg.AskWhenFull || cfg.ShowSwitchMessages))
         {
             return Content(string.Empty, "application/javascript; charset=utf-8");
         }
@@ -52,7 +52,7 @@ public class LiveTvRemoteController : ControllerBase
             + ",libraryCard:" + B(cfg.OpenLibraryCard)
             + ",remoteVideo:" + B(cfg.TvDirectPlay)
             + ",theme:" + JsonSerializer.Serialize(cfg.DefaultTheme ?? string.Empty) + "};\n";
-        return Content(settings + (cfg.AskWhenFull ? FullScript.Value + "\n" : string.Empty) + (cfg.LiveReconnect ? ReconnectScript.Value + "\n" : string.Empty) + (cfg.Themes ? ThemeScript.Value + "\n" : string.Empty) + (cfg.DetailInfo ? DetailScript.Value + "\n" : string.Empty) + (cfg.FavoriteEpisodes ? HomeScript.Value + "\n" : string.Empty) + Script.Value, "application/javascript; charset=utf-8");
+        return Content(settings + (cfg.AskWhenFull || cfg.ShowSwitchMessages ? FullScript.Value + "\n" : string.Empty) + (cfg.LiveReconnect ? ReconnectScript.Value + "\n" : string.Empty) + (cfg.Themes ? ThemeScript.Value + "\n" : string.Empty) + (cfg.DetailInfo ? DetailScript.Value + "\n" : string.Empty) + (cfg.FavoriteEpisodes ? HomeScript.Value + "\n" : string.Empty) + Script.Value, "application/javascript; charset=utf-8");
     }
 
     [HttpGet("Themes.css")]

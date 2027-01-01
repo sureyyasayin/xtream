@@ -43,7 +43,9 @@ public partial class VodBackupMiddleware
         var request = context.Request;
         var cfg = Plugin.Instance?.Configuration;
         var m = PlaybackInfoItem().Match(request.Path.Value ?? string.Empty);
-        var ask = cfg is { AskWhenFull: true } && request.Query.ContainsKey("xtreamAsk") && !request.Query.ContainsKey("xtreamForce");
+        // "xtreamAsk": cihazda eklentinin betigi var (soruyu ve ekran mesajini o gosterir).
+        var ui = request.Query.ContainsKey("xtreamAsk");
+        var ask = cfg is { AskWhenFull: true } && ui && !request.Query.ContainsKey("xtreamForce");
         if (cfg == null
             || !m.Success
             || !(HttpMethods.IsPost(request.Method) || HttpMethods.IsGet(request.Method))
@@ -130,10 +132,15 @@ public partial class VodBackupMiddleware
             return;
         }
 
-        BackupAccounts.Notify(sessionManager, deviceId, choice.Note, _logger, MessageDelay);
+        // Mesaj: betik varsa yanitta (XtreamNote; betik oynaticinin ustunde gosterir, LG TV uygulamasi
+        // sunucunun gonderdigi mesaji hic kabul etmiyor), yoksa Jellyfin'in mesaj komutuyla.
+        if (!ui)
+        {
+            BackupAccounts.Notify(sessionManager, deviceId, choice.Note, _logger, MessageDelay);
+        }
 
-        // Imzali adres: StreamController akilda tutulan karara yonlendirir; yanit ayni kalir.
-        if (signed)
+        // Imzali adres: StreamController akilda tutulan karara yonlendirir; adres ayni kalir.
+        if (signed && !ui)
         {
             await _next(context).ConfigureAwait(false);
             return;
@@ -160,7 +167,7 @@ public partial class VodBackupMiddleware
         {
             try
             {
-                if (Rewrite(bytes, shortcut!, choice.Url) is { } rewritten)
+                if (Rewrite(bytes, signed ? null : shortcut, choice.Url, ui && cfg.ShowSwitchMessages ? choice.Note : null) is { } rewritten)
                 {
                     bytes = rewritten;
                     response.ContentLength = bytes.Length;
@@ -207,8 +214,11 @@ public partial class VodBackupMiddleware
         await response.Body.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
     }
 
-    /// <summary>Kaynak adresi kisayoldaki ana hesap adresi olan kaynaklarin adresini yedek adresle degistirir.</summary>
-    private static byte[]? Rewrite(byte[] json, string shortcut, string url)
+    /// <summary>
+    /// Kaynak adresi kisayoldaki ana hesap adresi olan kaynaklarin adresini yedek adresle degistirir (shortcut null:
+    /// imzali adres, degismez) ve betige gosterilecek mesaji ekler (note).
+    /// </summary>
+    private static byte[]? Rewrite(byte[] json, string? shortcut, string url, string? note)
     {
         if (JsonNode.Parse(json) is not JsonObject root || root["MediaSources"] is not JsonArray list)
         {
@@ -218,11 +228,17 @@ public partial class VodBackupMiddleware
         var changed = false;
         foreach (var source in list.OfType<JsonObject>())
         {
-            if (source["Path"] is JsonValue v && v.TryGetValue<string>(out var p) && string.Equals(p.Trim(), shortcut, StringComparison.Ordinal))
+            if (shortcut != null && source["Path"] is JsonValue v && v.TryGetValue<string>(out var p) && string.Equals(p.Trim(), shortcut, StringComparison.Ordinal))
             {
                 source["Path"] = url;
                 changed = true;
             }
+        }
+
+        if (note != null && list.Count > 0)
+        {
+            root["XtreamNote"] = note;
+            changed = true;
         }
 
         return changed ? JsonSerializer.SerializeToUtf8Bytes(root) : null;

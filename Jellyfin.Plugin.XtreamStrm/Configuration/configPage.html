@@ -40,7 +40,7 @@
                 <div id="xsTestResult" class="fieldDescription" style="margin:.8em 0;"></div>
 
                 <h3>Yedek Xtream hesapları</h3>
-                <p class="fieldDescription">Aynı filmler, diziler ve kanallar başka Xtream hesaplarında da varsa buraya ekleyin. Kütüphane değişmez. Ana hesabın izleme sınırı doluysa (başka bir cihaz izliyorsa) ya da içerik ana hesapta açılmıyorsa, film, bölüm ya da kanal sırayla bu hesaplardan açılır ve ekranda kısa bir mesaj görünür. Listeleri her gece alınır (hesap başına 3 istek).</p>
+                <p class="fieldDescription">Aynı filmler, diziler ve kanallar başka Xtream hesaplarında da varsa buraya ekleyin. Kütüphane değişmez. Ana hesabın izleme sınırı doluysa (başka bir cihaz izliyorsa) ya da içerik ana hesapta açılmıyorsa, film, bölüm ya da kanal sırayla bu hesaplardan açılır ve ekranda kısa bir mesaj görünür (aşağıdaki işaretle kapatılabilir). Listeleri her gece alınır (hesap başına 3 istek).</p>
                 <label class="checkboxContainer">
                     <input id="xsUseBackups" type="checkbox" is="emby-checkbox" />
                     <span>Yedek hesapları kullan</span>
@@ -49,6 +49,11 @@
                     <input id="xsAskFull" type="checkbox" is="emby-checkbox" />
                     <span>İzleme sınırı doluysa sor: "Şu an ... izleniyor, durdurup bunu açalım mı?"</span>
                 </label>
+                <label class="checkboxContainer">
+                    <input id="xsShowMessages" type="checkbox" is="emby-checkbox" />
+                    <span>Yedeğe geçince ekranda bilgi göster</span>
+                </label>
+                <div class="fieldDescription" style="margin-bottom:1em;">Film, bölüm ya da kanal yedek hesaptan veya yedek kanaldan açılınca ve kanal açılmayınca oynatıcının üstünde birkaç saniye kısa bir yazı çıkar (ör. "Ana hesap başka bir yerde izleniyor; Yedek 1 hesabından açılıyor."). Kapalıyken geçiş yine olur, yalnızca yazı çıkmaz.</div>
                 <div class="fieldDescription" style="margin-bottom:1em;">Hesapların hepsi doluyken bir Xtream filmi, bölümü ya da kanalı açılınca sorulur; soru ekrandayken sağlayıcıya bağlanılmaz, izlenen yayın kesilmez. Kendi indirilen dosyalarınızda sınır yoktur, sorulmaz. TV, tarayıcı ve telefonun Jellyfin uygulamasında çalışır.</div>
                 <div id="xsBackups"></div>
                 <div style="margin-top:.6em;">
@@ -427,6 +432,7 @@
                     $(page, '#xsMaxConn').value = c.MaxConnections || '';
                     $(page, '#xsUseBackups').checked = c.UseBackupAccounts !== false;
                     $(page, '#xsAskFull').checked = c.AskWhenFull !== false;
+                    $(page, '#xsShowMessages').checked = c.ShowSwitchMessages !== false;
                     backups = (c.BackupAccounts || []).map(function (b) {
                         return { Name: b.Name || '', BaseUrl: b.BaseUrl || '', Username: b.Username || '', Password: b.Password || '', MaxConnections: b.MaxConnections || 0, Enabled: b.Enabled !== false };
                     });
@@ -490,6 +496,7 @@
                     c.MaxConnections = Math.max(0, parseInt($(page, '#xsMaxConn').value, 10) || 0);
                     c.UseBackupAccounts = $(page, '#xsUseBackups').checked;
                     c.AskWhenFull = $(page, '#xsAskFull').checked;
+                    c.ShowSwitchMessages = $(page, '#xsShowMessages').checked;
                     c.BackupAccounts = backups.filter(function (b) { return b.BaseUrl.trim() && b.Username.trim(); }).map(function (b) {
                         return { Name: b.Name.trim(), BaseUrl: b.BaseUrl.trim(), Username: b.Username.trim(), Password: b.Password, MaxConnections: Math.max(0, parseInt(b.MaxConnections, 10) || 0), Enabled: !!b.Enabled };
                     });

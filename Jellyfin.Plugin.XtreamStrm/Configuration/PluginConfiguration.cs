@@ -25,6 +25,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool AskWhenFull { get; set; } = true;
 
     /// <summary>
+    /// Yedek hesaba ya da yedek kanala gecince, kanal acilmayinca ekranda kisa bilgi (TV, tarayici, telefon).
+    /// </summary>
+    public bool ShowSwitchMessages { get; set; } = true;
+
+    /// <summary>
     /// Yedek Xtream hesaplari (ayni filmler/diziler/kanallar baska hesapta). Ana hesapta acilmayan icerik
     /// sirayla bunlardan acilir; kutuphane ve dosyalar degismez.
     /// </summary>

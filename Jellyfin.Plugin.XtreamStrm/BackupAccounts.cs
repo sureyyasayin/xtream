@@ -924,7 +924,7 @@ public static partial class BackupAccounts
     /// <summary>Cihaza kisa mesaj (oynatici acildiktan sonra gorunsun diye gecikmeli; ayni mesaj 20 sn'de bir).</summary>
     public static void Notify(ISessionManager sessionManager, string? deviceId, string text, ILogger logger, TimeSpan delay)
     {
-        if (string.IsNullOrEmpty(deviceId))
+        if (string.IsNullOrEmpty(deviceId) || Plugin.Instance?.Configuration.ShowSwitchMessages == false)
         {
             return;
         }

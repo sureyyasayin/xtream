@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.2.0 | 01.01.2027 | Yedeğe geçiş yazısı oynatıcının üstünde (LG TV'de de); ayarla kapatılabilir |
 | 1.6.1.0 | 01.01.2027 | Yedek hesap ana hesapla aynı sağlayıcıdansa film, bölüm ve kanal adla değil numarasıyla bulunur |
 | 1.6.0.0 | 01.01.2027 | Yedek Xtream hesapları: ana hesap doluysa ya da içeriği vermiyorsa aynı içerik başka hesaptan açılır; hepsi doluyken Oynat'ta "İzleme sınırı dolu" sorusu |
 | 1.5.30.0 | 01.01.2027 | Açılan Xtream film ve bölümüne Türkçe altyazı aynı açılışta iner (dublajlı ve altyazılıya inmez) |
@@ -44,6 +45,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.2.0 — Yedeğe geçiş yazısı TV'de de görünür
+
+- Sorun: canlıda 18:26'da Chrome'da açılan film ana hesap doluyken yedek hesaptan açıldı (günlükte "numarasiyla bulundu", TV aynı anda ana hesaptan oynuyordu) ama kullanıcı mesajı görmedi. Sunucudan gönderilen deneme mesajı Chrome'da göründü (ilki büyük olasılıkla film açılırken geçen kısa bildirimdi). `/Sessions`: LG TV uygulamasının oturumunda `DisplayMessage` yok ve `SupportsMediaControl` false, yani sunucunun mesaj komutu TV'ye hiç ulaşmıyor (yedek kanal mesajının TV'de hiç görülmemesinin nedeni büyük olasılıkla bu).
+- Yapılan: betikli cihazda (`xtreamAsk`) mesaj oynatma yanıtında gelir (`XtreamNote`), `FullAccount.js` oynatıcının üstünde 8 sn gösterir; film/bölüm (doğrudan ve imzalı adres) ve canlı kanal (yedek hesap, yedek kanal, açılmadı). Betiksiz uygulamalara eskisi gibi Jellyfin mesajı.
+- Ayar (kullanıcı isteği): **Yedeğe geçince ekranda bilgi göster** (`ShowSwitchMessages`, varsayılan açık); kapalıyken hiçbir geçiş yazısı çıkmaz.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı): betikli istekte film ve kanal yanıtında yazı, betiksizde yok, ayar kapalıyken yok; imzalı adreste yazı var, adres değişmedi, Jellyfin'in incelemesi yedek hesaba gitti. Tarayıcıda (Chrome) yazı oynatıcının üstünde çıktı, 8 sn sonra kalktı.
 
 ## 1.6.1.0 — Aynı sağlayıcının hesabı numarayla
 
@@ -446,6 +454,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
   - `yer-ac.py` (sunucu betiği, değişiklik öncesi sorulacak): içerik yalnızca yedek hesaptaysa indirilen kopya, hesabın `exp_date`'ine 30 günden fazla varsa silinir.
   - Aşamalar: (a) filmler, diziler, eksik bölümler; (b) canlı kanallar ve Xtream kutuları. Her biri ayrı sürüm.
 - Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
+- LG TV uygulamasının oturumu uzaktan kumanda edilemiyor (`SupportsMediaControl` false): "İzleme sınırı dolu" penceresinde TV'deki izleme "Onu durdur" ile durdurulamaz, yalnızca "Yine de aç" çıkar. Çözüm için betiğin TV'de sunucuyu dinlemesi gerekir; ayrıca tasarlanacak.
 - "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026) ve çalıştığı görüldü: Nocturne S01E08 izlendi işaretlenince 14.12.2026 gecesi çöpe taşındı (0,6 GB), 22.12.2026'da çöpten silindi; bölüm Xtream'den oynuyor. Nocturne S01E09 izlenmeyi bekliyor.
