@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.6.0 | 01.01.2027 | "İzleme sınırı dolu" penceresinde hangi hesaptan açılacağı seçilir |
 | 1.6.5.0 | 01.01.2027 | "İzleme sınırı dolu" penceresi her hesabın durumunu yazar |
 | 1.6.4.0 | 01.01.2027 | https adresle açılan tarayıcıda canlı kanal da ana hesap doluyken yedek hesaptan açılır |
 | 1.6.3.0 | 01.01.2027 | Film/dizi sayfasında "Platformda aç" düğmeleri (Netflix, Disney+, Prime Video, Tivibu...); ayarla kapatılabilir |
@@ -48,6 +49,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.6.0 — Dolu penceresinde hesap seçimi
+
+- Sorun: 1.6.5.0'dan sonra PC'de canlı kanal açılınca pencere iki hesabın da dolu olduğunu yazdı, ama seçenekler "Onu durdur, bunu aç" ve "Yine de aç"tı. Kullanıcı hangi hesaptan açılacağını seçmek istedi ("hangisini açacağımı seçmeliyim").
+- Yapılan: pencerede her dolu hesap ayrı düğme: "GUEK hesabından aç (1/1 dolu)", altında o hesapta kapanacak izleme ("Durdurulur: LG Smart TV (admin): Kardaki İzler" ya da "Kesilebilir: …", Jellyfin dışı kullanım notu). Seçilince o hesaptaki Jellyfin izleyicisi durdurulur (uzaktan durdurulabiliyorsa) ve içerik o hesaptan açılır (`xtreamAccount`). Seçilen hesapta içerik yoklanmaz: dolu hesapta yoklama reddedilir ya da oradaki izlemeyi kesebilir. Film, bölüm ve canlı kanal (doğrudan ve https yolu) için.
+- Ayar yok (soru `AskWhenFull` ile açılıp kapanır).
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı, iki hesap 1/1 dolu, taklit TV ana hesapta film izliyor): pencerede iki hesap ve TV ana hesabın altında; https canlı Yedek A seçilince yayın yedekten açıldı (Jellyfin aktarımı, not "… Yedek A hesabından açılıyor"), ana hesap seçilince ana hesaptan; doğrudan (http) canlıda yedek seçilince yedeğin adresi, ana seçilince ana hesabın adresi yoklamasız (ilk denemede yoklanıp reddedildi, düzeltildi); film yedek seçilince yedekten, ana seçilince ana hesaptan; hesap seçilmeden ve bilinmeyen anahtarla eski davranış. Chrome'da pencere okunur, kumanda okları ve OK çalıştı, Yedek A seçilince kanal oynadı.
+- Bilinen: LG TV uygulamasının oturumu uzaktan durdurulamıyor; TV'deki izleme "Kesilebilir" diye yazar, ne olacağına sağlayıcı karar verir.
 
 ## 1.6.5.0 — Dolu penceresinde her hesabın durumu
 
@@ -480,7 +489,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
   - `yer-ac.py` (sunucu betiği, değişiklik öncesi sorulacak): içerik yalnızca yedek hesaptaysa indirilen kopya, hesabın `exp_date`'ine 30 günden fazla varsa silinir.
   - Aşamalar: (a) filmler, diziler, eksik bölümler; (b) canlı kanallar ve Xtream kutuları. Her biri ayrı sürüm.
 - Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
-- LG TV uygulamasının oturumu uzaktan kumanda edilemiyor (`SupportsMediaControl` false): "İzleme sınırı dolu" penceresinde TV'deki izleme "Onu durdur" ile durdurulamaz, yalnızca "Yine de aç" çıkar. Çözüm için betiğin TV'de sunucuyu dinlemesi gerekir; ayrıca tasarlanacak.
+- LG TV uygulamasının oturumu uzaktan kumanda edilemiyor (`SupportsMediaControl` false): "İzleme sınırı dolu" penceresinde TV'deki izleme durdurulamaz, "Kesilebilir" diye yazar; hesap seçilince ne olacağına sağlayıcı karar verir. Çözüm için betiğin TV'de sunucuyu dinlemesi gerekir; ayrıca tasarlanacak.
 - "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
 - "Platformda aç" (1.6.3.0) TV'de yalnızca ad yazar. LG TV'de Jellyfin uygulamasından Netflix/Prime uygulamasını açmak (webOS uygulama başlatma) TV boşken denenecek; olursa TV'de de düğme olur. Telefonda düğmenin servisin uygulamasını açtığı denenecek.
 

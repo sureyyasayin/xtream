@@ -116,6 +116,12 @@ public static partial class LiveFallback
             return early;
         }
 
+        // Kullanici "dolu" sorusunda ana hesabi secti: yoklanmaz (dolu hesapta yoklama reddedilir), adres oldugu gibi.
+        if (cfg != null && BackupAccounts.PrefersPrimary(cfg))
+        {
+            return new Result(streamId, client.LiveUrl(streamId, ext), null, original?.Name, null, false, false);
+        }
+
         var candidates = new List<(string Id, string? Name)> { (streamId, original?.Name) };
         if (original != null)
         {

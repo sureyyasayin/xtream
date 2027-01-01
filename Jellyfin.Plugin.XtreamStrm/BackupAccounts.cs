@@ -104,6 +104,12 @@ public static partial class BackupAccounts
     private static readonly ConcurrentDictionary<string, (DateTime At, Dictionary<(int Season, int Episode), (string Id, string Ext)> Map)> Episodes = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, DateTime> LastMessage = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// "Izleme siniri dolu" sorusunda kullanicinin sectigi hesap (anahtari). Istek boyunca gecerlidir;
+    /// VodBackupMiddleware "xtreamAccount" parametresinden yazar. Secilen hesapta yer olup olmadigina bakilmaz.
+    /// </summary>
+    public static readonly AsyncLocal<string?> Preferred = new();
+
     /// <summary>Hesap: ana hesap (Backup null) ya da yedek. Max: elle girilen izleme sayisi (0 = saglayicinin).</summary>
     public sealed record Slot(string Key, string Label, BackupAccount? Backup, int Max);
 
@@ -517,9 +523,24 @@ public static partial class BackupAccounts
         var primary = slots[0];
         var primaryUrl = kind == "movie" ? ClientFor(cfg, primary, Api).MovieUrl(id, ext) : ClientFor(cfg, primary, Api).EpisodeUrl(id, ext);
 
-        var ps = await ReadStateAsync(cfg, primary, false, ct).ConfigureAwait(false);
+        // Kullanici "dolu" sorusunda hesap secti: o hesap denenir, yer olup olmadigina bakilmaz ve icerik
+        // yoklanmaz (dolu hesapta yoklama reddedilebilir ya da oradaki izlemeyi kesebilir).
+        var prefer = PreferredSlot(slots);
+        if (prefer?.Key == primary.Key)
+        {
+            Remembered.TryRemove(rememberKey, out _);
+            NoteDevice(deviceId, primary);
+            logger.LogInformation("Xtream STRM: {Name}: kullanici hesap secti: {Label}.", item.Name, primary.Label);
+            return null;
+        }
+
+        var ps = prefer == null ? await ReadStateAsync(cfg, primary, false, ct).ConfigureAwait(false) : null;
         string reason;
-        if (ps is { Reachable: true } && HasRoom(ps, primary, deviceId))
+        if (prefer != null)
+        {
+            reason = ChosenReason;
+        }
+        else if (ps is { Reachable: true } && HasRoom(ps, primary, deviceId))
         {
             var status = await ProbeAsync(primaryUrl, ct).ConfigureAwait(false);
             if (status is > 0 and < 400)
@@ -536,12 +557,15 @@ public static partial class BackupAccounts
             reason = ps is not { Reachable: true } ? "ana hesaba ulasilamadi" : !ps.Usable ? "ana hesap kullanilamiyor" : $"ana hesap dolu ({ps.Active}/{ps.Max})";
         }
 
-        foreach (var slot in slots.Skip(1))
+        foreach (var slot in prefer != null ? new List<Slot> { prefer } : slots.Skip(1))
         {
-            var s = await ReadStateAsync(cfg, slot, false, ct).ConfigureAwait(false);
-            if (s == null || !HasRoom(s, slot, deviceId))
+            if (prefer == null)
             {
-                continue;
+                var s = await ReadStateAsync(cfg, slot, false, ct).ConfigureAwait(false);
+                if (s == null || !HasRoom(s, slot, deviceId))
+                {
+                    continue;
+                }
             }
 
             var index = CatalogStore.Load<BackupIndex>(IndexPath(slot.Key));
@@ -549,6 +573,9 @@ public static partial class BackupAccounts
             string? url = null;
             var status = 0;
             var how = "adla";
+
+            // Secilen hesapta yoklama yapilmaz: listede bulunan adres kullanilir.
+            async Task<int> Check(string u) => prefer != null ? 200 : await ProbeAsync(u, ct).ConfigureAwait(false);
 
             // Ayni saglayici: icerik ayni numarayla durur (bolumde istek gerekmez, filmde listede olmali).
             if (index.SameProvider)
@@ -558,7 +585,7 @@ public static partial class BackupAccounts
                     : client.EpisodeUrl(id, ext);
                 if (sameUrl != null)
                 {
-                    status = await ProbeAsync(sameUrl, ct).ConfigureAwait(false);
+                    status = await Check(sameUrl).ConfigureAwait(false);
                     if (status is > 0 and < 400)
                     {
                         url = sameUrl;
@@ -589,7 +616,7 @@ public static partial class BackupAccounts
                     continue;
                 }
 
-                status = await ProbeAsync(byName, ct).ConfigureAwait(false);
+                status = await Check(byName).ConfigureAwait(false);
                 if (status is <= 0 or >= 400)
                 {
                     logger.LogInformation("Xtream STRM: {Name} yedek hesapta ({Label}) da acilmadi ({Status}).", item.Name, slot.Label, status);
@@ -602,13 +629,15 @@ public static partial class BackupAccounts
             Remembered[rememberKey] = (url, slot.Label, DateTime.UtcNow + RememberFor);
             NoteDevice(deviceId, slot);
             logger.LogInformation("Xtream STRM: {Name}: {Reason}; {Label} hesabindan aciliyor ({How} bulundu).", item.Name, reason, slot.Label, how);
-            var note = reason.StartsWith("ana hesap dolu", StringComparison.Ordinal)
+            var note = reason == ChosenReason
+                ? $"{Cap(slot.Label)} hesabından açılıyor."
+                : reason.StartsWith("ana hesap dolu", StringComparison.Ordinal)
                 ? $"{Cap(primary.Label)} başka bir yerde izleniyor; {slot.Label} hesabından açılıyor."
                 : $"{Cap(primary.Label)} ile açılmadı; {slot.Label} hesabından açılıyor.";
             return new Choice(url, slot.Label, null, note);
         }
 
-        logger.LogInformation("Xtream STRM: {Name}: {Reason}; yedek hesaplarda yer ya da icerik yok, ana hesap kullaniliyor.", item.Name, reason);
+        logger.LogInformation("Xtream STRM: {Name}: {Reason}; {What}, ana hesap kullaniliyor.", item.Name, reason, prefer != null ? "secilen hesapta icerik bulunamadi" : "yedek hesaplarda yer ya da icerik yok");
         NoteDevice(deviceId, primary);
         return null;
     }
@@ -749,8 +778,27 @@ public static partial class BackupAccounts
 
         var slots = Slots(cfg);
         var primary = slots[0];
+
+        // Kullanici "dolu" sorusunda hesap secti (ana hesap kanali acamazsa yedekler eskisi gibi denenir).
+        var prefer = PreferredSlot(slots);
+        if (prefer?.Key == primary.Key)
+        {
+            if (!primaryFailed)
+            {
+                NoteDevice(deviceId, primary);
+                logger.LogInformation("Xtream STRM: {Channel}: kullanici hesap secti: {Label}.", channelName, primary.Label);
+                return null;
+            }
+
+            prefer = null;
+        }
+
         string reason;
-        if (!primaryFailed)
+        if (prefer != null)
+        {
+            reason = ChosenReason;
+        }
+        else if (!primaryFailed)
         {
             var ps = await ReadStateAsync(cfg, primary, false, ct).ConfigureAwait(false);
             if (ps is { Reachable: true } && HasRoom(ps, primary, deviceId))
@@ -768,12 +816,15 @@ public static partial class BackupAccounts
 
         var (key, rank) = string.IsNullOrWhiteSpace(channelName) ? (string.Empty, 3) : LiveKey(channelName);
 
-        foreach (var slot in slots.Skip(1))
+        foreach (var slot in prefer != null ? new List<Slot> { prefer } : slots.Skip(1))
         {
-            var s = await ReadStateAsync(cfg, slot, false, ct).ConfigureAwait(false);
-            if (s == null || !HasRoom(s, slot, deviceId))
+            if (prefer == null)
             {
-                continue;
+                var s = await ReadStateAsync(cfg, slot, false, ct).ConfigureAwait(false);
+                if (s == null || !HasRoom(s, slot, deviceId))
+                {
+                    continue;
+                }
             }
 
             var index = CatalogStore.Load<BackupIndex>(IndexPath(slot.Key));
@@ -794,12 +845,16 @@ public static partial class BackupAccounts
             foreach (var c in cands)
             {
                 var url = client.LiveUrl(c.Id, ext);
-                var status = await ProbeAsync(url, ct).ConfigureAwait(false);
+
+                // Secilen hesapta yoklama yapilmaz (dolu hesapta reddedilir ya da oradaki izlemeyi keser): ilk aday.
+                var status = prefer != null ? 200 : await ProbeAsync(url, ct).ConfigureAwait(false);
                 if (status is > 0 and < 400)
                 {
                     NoteDevice(deviceId, slot);
                     logger.LogInformation("Xtream STRM: {Channel}: {Reason}; {Label} hesabindan {Name} aciliyor.", channelName, reason, slot.Label, c.Name);
-                    var note = reason.StartsWith("ana hesap dolu", StringComparison.Ordinal)
+                    var note = reason == ChosenReason
+                        ? $"{c.Name} {slot.Label} hesabından açılıyor."
+                        : reason.StartsWith("ana hesap dolu", StringComparison.Ordinal)
                         ? $"{Cap(primary.Label)} başka bir yerde izleniyor; {c.Name} {slot.Label} hesabından açılıyor."
                         : $"{channelName} {primary.Label} ile açılmıyor; {slot.Label} hesabından açılıyor.";
                     return new Choice(url, slot.Label, c.Name, note);
@@ -817,10 +872,28 @@ public static partial class BackupAccounts
 
     // ------------------------------------------------------------------ izleme siniri dolu
 
-    /// <summary>Izleme siniri dolu: cihaza sorulacak metin ve durdurulabilecek izleyiciler.</summary>
-    public sealed record Busy(string Text, List<Viewer> Viewers, bool External);
+    /// <summary>Izleme siniri dolu: cihaza sorulacak metin, izleyiciler ve secilebilecek (dolu) hesaplar.</summary>
+    public sealed record Busy(string Text, List<Viewer> Viewers, bool External, List<Account> Accounts);
 
-    public sealed record Viewer(string SessionId, string Label, bool CanStop);
+    /// <summary>Jellyfin'de Xtream izleyen cihaz; Account: son acildigi hesap (bilinmiyorsa ana hesap).</summary>
+    public sealed record Viewer(string SessionId, string Label, bool CanStop, string Account);
+
+    /// <summary>Dolu hesap: adi, durumu, Jellyfin'de onu kullananlar ve Jellyfin disinda da kullanilip kullanilmadigi.</summary>
+    public sealed record Account(string Key, string Label, string State, List<Viewer> Viewers, bool External);
+
+    /// <summary>"Dolu" sorusunda secilen hesabin nedeni (gunluk ve mesaj icin).</summary>
+    private const string ChosenReason = "kullanici secti";
+
+    /// <summary>Bu istekte kullanicinin sectigi hesap (yoksa ya da artik girili degilse null).</summary>
+    private static Slot? PreferredSlot(List<Slot> slots) =>
+        Preferred.Value is { Length: > 0 } key ? slots.FirstOrDefault(s => s.Key == key) : null;
+
+    /// <summary>Kullanici bu istekte ana hesabi secti (kanal yoklanmadan ana hesaptan acilir).</summary>
+    public static bool PrefersPrimary(PluginConfiguration cfg) => PreferredSlot(Slots(cfg))?.Key == Slots(cfg)[0].Key;
+
+    /// <summary>Cihazin son acildigi hesap (bilinmiyorsa ana hesap).</summary>
+    private static string AccountOf(PluginConfiguration cfg, string? deviceId) =>
+        deviceId != null && Devices.TryGetValue(deviceId, out var d) ? d.Account : Slots(cfg)[0].Key;
 
     /// <summary>Kullanilan hesaplar (yedekler kapaliysa yalnizca ana hesap).</summary>
     private static List<Slot> ActiveSlots(PluginConfiguration cfg) => cfg.UseBackupAccounts ? Slots(cfg) : Slots(cfg).Take(1).ToList();
@@ -831,15 +904,13 @@ public static partial class BackupAccounts
 
     /// <summary>
     /// Butun hesaplar bu cihaz icin dolu mu. Dolu degilse ya da bilinmiyorsa (hiz siniri, ulasilamadi) null:
-    /// emin olunmadan soru sorulmaz. Doluysa Jellyfin'de Xtream izleyen diger cihazlar listelenir.
+    /// emin olunmadan soru sorulmaz. Doluysa her dolu hesap secenek olur (o hesapta Jellyfin'de izleyenlerle).
     /// </summary>
     public static async Task<Busy?> BusyAsync(PluginConfiguration cfg, string? deviceId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager, CancellationToken ct)
     {
-        var full = 0;
-        var used = 0;
-        var lines = new List<string>();
-        var slots = ActiveSlots(cfg);
-        foreach (var slot in slots)
+        var full = new List<(Slot Slot, State State)>();
+        var unusable = new List<string>();
+        foreach (var slot in ActiveSlots(cfg))
         {
             // Soru sormadan once taze bilgi (hesap basina bir istek; yayin acilmaz).
             var s = await ReadStateAsync(cfg, slot, true, ct).ConfigureAwait(false);
@@ -850,44 +921,42 @@ public static partial class BackupAccounts
 
             if (s.Usable)
             {
-                full++;
-                used += s.Active;
-                lines.Add($"{Cap(slot.Label)}: dolu ({s.Active.ToString(CultureInfo.InvariantCulture)}/{s.Max.ToString(CultureInfo.InvariantCulture)})");
+                full.Add((slot, s));
             }
             else
             {
-                lines.Add($"{Cap(slot.Label)}: kullanılamıyor");
+                unusable.Add($"{Cap(slot.Label)}: kullanılamıyor");
             }
         }
 
-        if (full == 0)
+        if (full.Count == 0)
         {
             return null;
         }
 
-        // Her hesabin durumu yazilir: Jellyfin'de tek izleyen gorunup hesaplarin hepsi doluysa kullanici nedenini gorsun.
-        var viewers = Viewers(deviceId, sessionManager, libraryManager);
+        // Her dolu hesap secilebilir: o hesapta Jellyfin'de izleyen durdurulur, Jellyfin disindaki izleme kesilebilir.
+        var viewers = Viewers(cfg, deviceId, sessionManager, libraryManager);
+        var accounts = full.Select(f =>
+        {
+            var mine = viewers.Where(v => v.Account == f.Slot.Key).ToList();
+            var state = $"{f.State.Active.ToString(CultureInfo.InvariantCulture)}/{f.State.Max.ToString(CultureInfo.InvariantCulture)} dolu";
+            return new Account(f.Slot.Key, Cap(f.Slot.Label), state, mine, f.State.Active > mine.Count);
+        }).ToList();
+
         var text = new StringBuilder("İzleme sınırı dolu. ")
-            .Append(slots.Count > 1 ? "Bütün hesaplar dolu:\n" : "Hesap dolu:\n")
-            .Append(string.Join("\n", lines));
-        if (viewers.Count > 0)
+            .Append(accounts.Count > 1
+                ? "Bütün hesaplar dolu. Hangi hesaptan açılsın? Seçtiğiniz hesaptaki izleme kapanır."
+                : "Hesap dolu. Açılırsa oradaki izleme kapanır.");
+        if (unusable.Count > 0)
         {
-            text.Append("\n\nJellyfin'de izlenen:\n").Append(string.Join("\n", viewers.Select(v => v.Label)));
+            text.Append('\n').Append(string.Join("\n", unusable));
         }
 
-        var outside = viewers.Count < used;
-        if (outside)
-        {
-            text.Append("\n\n").Append(viewers.Count == 0
-                ? "Hesaplar Jellyfin dışında bir cihazda ya da uygulamada kullanılıyor."
-                : "Bağlantılardan biri Jellyfin dışında bir cihazda ya da uygulamada (ya da kapanmamış eski bir izlemede) kullanılıyor olabilir.");
-        }
-
-        return new Busy(text.ToString(), viewers, outside);
+        return new Busy(text.ToString(), viewers, accounts.Any(a => a.External), accounts);
     }
 
     /// <summary>Jellyfin'de su an Xtream icerigi oynatan diger cihazlar.</summary>
-    public static List<Viewer> Viewers(string? deviceId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager)
+    public static List<Viewer> Viewers(PluginConfiguration cfg, string? deviceId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager)
     {
         var list = new List<Viewer>();
         foreach (var s in sessionManager.Sessions)
@@ -900,16 +969,18 @@ public static partial class BackupAccounts
             var title = item is Episode ep && !string.IsNullOrEmpty(ep.SeriesName)
                 ? $"{ep.SeriesName} {(ep.ParentIndexNumber is int sn ? "S" + sn.ToString("00", CultureInfo.InvariantCulture) : string.Empty)}{(ep.IndexNumber is int en ? "E" + en.ToString("00", CultureInfo.InvariantCulture) : string.Empty)}".TrimEnd()
                 : item.Name;
-            list.Add(new Viewer(s.Id, $"{s.DeviceName}{(string.IsNullOrEmpty(s.UserName) ? string.Empty : " (" + s.UserName + ")")}: {title}", s.SupportsMediaControl));
+            list.Add(new Viewer(s.Id, $"{s.DeviceName}{(string.IsNullOrEmpty(s.UserName) ? string.Empty : " (" + s.UserName + ")")}: {title}", s.SupportsMediaControl, AccountOf(cfg, s.DeviceId)));
         }
 
         return list;
     }
 
-    /// <summary>Izleyiciyi durdurur ve hesaplardan birinde yer acilmasini bekler (en fazla ~15 sn).</summary>
-    public static async Task<bool> StopAndWaitAsync(PluginConfiguration cfg, string sessionId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager, ILogger logger, CancellationToken ct)
+    /// <summary>
+    /// Izleyiciyi durdurur ve yer acilmasini bekler (en fazla ~15 sn): account verilmisse o hesapta, yoksa herhangi birinde.
+    /// </summary>
+    public static async Task<bool> StopAndWaitAsync(PluginConfiguration cfg, string sessionId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager, ILogger logger, CancellationToken ct, string? account = null)
     {
-        var target = Viewers(null, sessionManager, libraryManager).FirstOrDefault(v => v.SessionId == sessionId);
+        var target = Viewers(cfg, null, sessionManager, libraryManager).FirstOrDefault(v => v.SessionId == sessionId);
         if (target == null || !target.CanStop)
         {
             return false;
@@ -929,7 +1000,8 @@ public static partial class BackupAccounts
         for (var i = 0; i < 10; i++)
         {
             await Task.Delay(TimeSpan.FromSeconds(1.5), ct).ConfigureAwait(false);
-            foreach (var slot in ActiveSlots(cfg))
+            var slots = ActiveSlots(cfg);
+            foreach (var slot in slots.Any(x => x.Key == account) ? slots.Where(x => x.Key == account) : slots)
             {
                 var s = await ReadStateAsync(cfg, slot, true, ct).ConfigureAwait(false);
                 if (s != null && (!s.Reachable || s.Active < 0 || (s.Usable && HasRoom(s, slot, null))))

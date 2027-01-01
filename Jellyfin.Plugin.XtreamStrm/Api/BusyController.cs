@@ -7,8 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.XtreamStrm.Api;
 
 /// <summary>
-/// Izleme siniri doluyken sorulan soru (Web/FullAccount.js): kullanici "durdur ve ac" derse diger cihazin
-/// Xtream oynatmasi durdurulur ve hesapta yer acilmasi beklenir. Yalnizca su an Xtream izleyen bir cihaz durdurulabilir.
+/// Izleme siniri doluyken sorulan soru (Web/FullAccount.js): kullanici bir hesap secince o hesaptaki diger cihazin
+/// Xtream oynatmasi durdurulur ve o hesapta yer acilmasi beklenir. Yalnizca su an Xtream izleyen bir cihaz durdurulabilir.
 /// </summary>
 [ApiController]
 [Route("XtreamStrm/Busy")]
@@ -27,7 +27,7 @@ public class BusyController : ControllerBase
     }
 
     [HttpPost("Stop")]
-    public async Task<ActionResult> Stop([FromQuery] string sessionId, CancellationToken ct)
+    public async Task<ActionResult> Stop([FromQuery] string sessionId, [FromQuery] string? account, CancellationToken ct)
     {
         var cfg = Plugin.Instance?.Configuration;
         if (cfg is not { AskWhenFull: true } || string.IsNullOrEmpty(sessionId))
@@ -35,7 +35,7 @@ public class BusyController : ControllerBase
             return NotFound();
         }
 
-        var ok = await BackupAccounts.StopAndWaitAsync(cfg, sessionId, _sessionManager, _libraryManager, _logger, ct).ConfigureAwait(false);
+        var ok = await BackupAccounts.StopAndWaitAsync(cfg, sessionId, _sessionManager, _libraryManager, _logger, ct, account).ConfigureAwait(false);
         return Ok(new { Ok = ok });
     }
 }

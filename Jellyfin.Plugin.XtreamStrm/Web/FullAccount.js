@@ -5,10 +5,10 @@
  * ustunde birkac saniye gosterilir. Sunucunun mesaj komutu LG TV uygulamasinda hic gorunmuyor.
  *
  * Oynatma bilgisi istegine "xtreamAsk=1" eklenir. Xtream hesaplarinin hepsi doluysa sunucu Jellyfin'e ve
- * saglayiciya hic gitmeden "dolu" der (XtreamBusy). Burada sorulur:
- *   "<cihaz>: <izlenen> durdur ve ac"  diger cihazin oynatmasi durdurulur, hesap bosalinca bu acilir
- *   "Yine de ac"                       (hesabi Jellyfin disinda biri kullaniyorsa) saglayici karar verir
- *   "Vazgec"                           hicbir sey acilmaz, hata penceresi de cikmaz
+ * saglayiciya hic gitmeden "dolu" der (XtreamBusy). Burada hangi hesaptan acilacagi sorulur:
+ *   "<hesap> hesabindan ac"  o hesapta Jellyfin'de izleyen cihaz durdurulur, hesap bosalinca bu o hesaptan
+ *                            acilir (xtreamAccount); hesabi Jellyfin disinda biri kullaniyorsa saglayici karar verir
+ *   "Vazgec"                 hicbir sey acilmaz, hata penceresi de cikmaz
  * Kumanda: ok tuslari secer, OK onaylar, Geri vazgecer. ES5 (eski TV tarayicisi).
  */
 (function () {
@@ -76,10 +76,12 @@
                             return doFetch(addParam(u, 'xtreamForce=1')).then(withNote);
                         }
 
-                        return stop(choice.sessionId).then(function () {
-                            // Hala doluysa soru yeniden gelir.
-                            choice.close();
-                            return run(u);
+                        // Secilen hesaptaki izleyiciler durdurulur, sonra icerik o hesaptan istenir.
+                        return stopAll(choice.stop, choice.key).then(function () {
+                            if (choice.close) {
+                                choice.close();
+                            }
+                            return doFetch(addParam(u, 'xtreamForce=1&xtreamAccount=' + encodeURIComponent(choice.key))).then(withNote);
                         });
                     });
                 }, function () {
@@ -250,7 +252,7 @@
         }, 8000);
     }
 
-    function stop(sessionId) {
+    function stop(sessionId, account) {
         var a = window.ApiClient;
         if (!a) {
             return Promise.resolve();
@@ -258,9 +260,20 @@
 
         return Promise.resolve(a.ajax({
             type: 'POST',
-            url: a.getUrl('XtreamStrm/Busy/Stop', { sessionId: sessionId }),
+            url: a.getUrl('XtreamStrm/Busy/Stop', { sessionId: sessionId, account: account }),
             dataType: 'json'
         })).then(function () { }, function () { });
+    }
+
+    // Sirayla durdurur (her biri hesapta yer acilmasini en fazla ~15 sn bekler).
+    function stopAll(ids, account) {
+        var p = Promise.resolve();
+        (ids || []).forEach(function (id) {
+            p = p.then(function () {
+                return stop(id, account);
+            });
+        });
+        return p;
     }
 
     var open = false;
@@ -272,14 +285,8 @@
 
         return new Promise(function (resolve) {
             open = true;
-            var viewers = busy.Viewers || [];
-            var stoppable = [];
+            var accounts = busy.Accounts || [];
             var i;
-            for (i = 0; i < viewers.length; i++) {
-                if (viewers[i].CanStop) {
-                    stoppable.push(viewers[i]);
-                }
-            }
 
             var overlay = document.createElement('div');
             overlay.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.75);'
@@ -297,12 +304,18 @@
             box.appendChild(text);
 
             var buttons = [];
-            function addButton(label, choice) {
+            function addButton(label, choice, detail) {
                 var b = document.createElement('button');
                 b.type = 'button';
                 b.textContent = label;
                 b.setAttribute('style', 'display:block;width:100%;margin-top:.5em;padding:.8em 1em;font-size:1em;text-align:left;'
                     + 'border:0;border-radius:.4em;background:#333;color:#fff;cursor:pointer;outline:none;');
+                if (detail) {
+                    var d = document.createElement('div');
+                    d.setAttribute('style', 'font-size:.85em;opacity:.8;margin-top:.25em;white-space:pre-line;');
+                    d.textContent = detail;
+                    b.appendChild(d);
+                }
                 b.addEventListener('click', function () {
                     done(choice);
                 });
@@ -319,11 +332,29 @@
                 buttons.push(b);
             }
 
-            for (i = 0; i < stoppable.length; i++) {
-                addButton(stoppable.length === 1 ? 'Onu durdur, bunu aç' : stoppable[i].Label + ' — durdur, bunu aç',
-                    { type: 'stop', sessionId: stoppable[i].SessionId });
+            // Her dolu hesap bir secenek; altinda o hesapta neyin kapanacagi yazar.
+            for (i = 0; i < accounts.length; i++) {
+                var acc = accounts[i];
+                var lines = [];
+                var stopIds = [];
+                var vs = acc.Viewers || [];
+                for (var j = 0; j < vs.length; j++) {
+                    if (vs[j].CanStop) {
+                        stopIds.push(vs[j].SessionId);
+                        lines.push('Durdurulur: ' + vs[j].Label);
+                    } else {
+                        lines.push('Kesilebilir: ' + vs[j].Label);
+                    }
+                }
+                if (acc.External) {
+                    lines.push(vs.length ? 'Jellyfin dışında da bir izleme var; o da kesilebilir.'
+                        : 'Jellyfin dışında bir cihazda kullanılıyor; o izleme kesilebilir.');
+                }
+                // "GUEK hesabindan ac (1/1 dolu)"; ad zaten "... hesap" ise "Ana hesaptan ac".
+                addButton((/hesap$/i.test(acc.Label) ? acc.Label + 'tan aç' : acc.Label + ' hesabından aç') + ' (' + acc.State + ')',
+                    { type: 'account', key: acc.Key, stop: stopIds }, lines.join('\n'));
             }
-            if (busy.External || stoppable.length === 0) {
+            if (!accounts.length) {
                 addButton('Yine de aç (öbür izleme kesilebilir)', { type: 'force' });
             }
             addButton('Vazgeç', { type: 'cancel' });
@@ -377,7 +408,7 @@
 
             function done(choice) {
                 window.removeEventListener('keydown', onKey, true);
-                if (choice.type === 'stop') {
+                if (choice.type === 'account' && choice.stop.length) {
                     // Hesap bosalana kadar (en fazla ~15 sn) bilgi gosterilir.
                     while (buttons.length) {
                         box.removeChild(buttons.pop());
