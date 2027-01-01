@@ -104,6 +104,7 @@ Onaylı olsa bile yeniden başlatmadan, kurmadan ya da tarama başlatmadan hemen
 - Eksik alanlarla sorgulanan öğeyi (`DtoOptions(false)`) kaydetme, sağlayıcı kimlikleri silinir; kaydetmeden önce `GetItemById` ile tam halini al.
 - Bölümleri üst öğeye göre sorgulamak (`AncestorIds`, `Parent`) büyük kütüphanede dizi başına ~0,4 sn sürer. Tek dizi için `SeriesPresentationUniqueKey` (~8 ms), çok dizi için tek toplu sorgu kullan.
 - Kilitli öğenin nfo'su sonradan yeniden okunmaz.
+- `.strm` öğe her açılışta (PlaybackInfo) uzaktan incelenip yenilenir; kütüphanenin altyazı indiricisi de o an çalışır. Kütüphane taraması yeni `.strm` için de altyazı arar (tam eşleşmeyle).
 - `IChannel` yalnızca DI kaydıyla bulunur; öğe biçimi değişince `FormatVersion` artırılır.
 - Compose'ta `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` açılışı bozar, ekleme.
 
