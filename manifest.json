@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.5.0",
+        "changelog": "Izleme siniri dolu penceresi her hesabin durumunu (dolu 1/1) ve Jellyfin disi kullanimi yazar (ayar gerekmez)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.5.0.zip",
+        "checksum": "093cafed67e1114d86111810b32e0765",
+        "timestamp": "2027-01-01T18:45:29Z"
+      },
+      {
         "version": "1.6.4.0",
         "changelog": "https adresle acilan tarayicida canli kanal da ana hesap doluyken yedek hesaptan acilir (yedek hesaplar acikken, ayar gerekmez)",
         "targetAbi": "12.4.0.0",
