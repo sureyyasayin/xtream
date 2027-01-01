@@ -21,7 +21,7 @@ Süreyya'nın evindeki Jellyfin'i Xtream (IPTV) hesabına bağlayan eklenti ve o
 | Compose kökü | `/home/sureyya/iptv` (`config/`, `media/`, `scripts/`, `backups/`) |
 | Jellyfin | 12.4.0, `http://192.168.10.76:8096`; dışarıdan Keenetic üzerinden https (bu yolda istemci IP'si 192.168.10.1 görünür) |
 | Jellyfin veritabanı | `config/jellyfin/data/data/jellyfin.db` (yalnızca `mode=ro` ile oku) |
-| Diğer servisler | Seerr 5055, Radarr 7878, Sonarr 8989, Prowlarr 9696, Bazarr 6767, qBittorrent 7979, WUD 3000, Portainer 9000 |
+| Diğer servisler | Seerr 5055, Radarr 7878, Sonarr 8989, Prowlarr 9696, Bazarr 6767, qBittorrent 7979, WUD 3000, Portainer 9000, Heimdall 8090 (ana sayfa; kullanıcı ekledi, 01.01.2027) |
 | Aynı sunucuda, **ayrı proje** | `/home/sureyya/iptv` dışındaki her şey (Nextcloud konteynerleri `app`, `db`, `redis`, `notify_push` dahil): dokunma |
 | Televizyon | LG 65QNED86T6A, `192.168.10.87`, resmî Jellyfin uygulaması (arayüzü sunucudan alır, eklentinin betikleri orada çalışır) |
 | Depo | `github.com/sureyyasayin/xtream` (herkese açık); yerel kopya `C:\Users\sayin\Desktop\jellyfin iptv\xtream` |
