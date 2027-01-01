@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.1.0 | 02.01.2027 | Ek M3U kanallarının kategori adı listeye verilen ad; ad değişince kategori de değişir |
 | 1.7.0.0 | 02.01.2027 | Ek M3U listeleri: ücretsiz kanal listelerinden seçilen grupların (ör. ülke) açılan kanalları Canlı TV'ye eklenir |
 | 1.6.7.0 | 02.01.2027 | Adres alanına M3U bağlantısı yapıştırınca adres, kullanıcı adı ve şifre ondan alınır |
 | 1.6.6.0 | 01.01.2027 | "İzleme sınırı dolu" penceresinde hangi hesaptan açılacağı seçilir |
@@ -51,6 +52,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.1.0 — Ek M3U kategori adı = liste adı
+
+- İstek: "kategori adı m3u eklerken liste adı neyse o olsun, liste adı değişince değişsin" (02.01.2027). 1.7.0.0'da tek listede kategori grubun adıydı (canlıda "Turkey"; kullanıcı listeye "turkey" adını vermişti).
+- Yapılan: kategori adı listenin adı. Listeden birden çok grup seçiliyse "Liste · Grup"; ad boşsa grup adı. Ayar sayfasında alan "Adı (Canlı TV'de kategori adı olur)".
+- Değerlendirilip yapılmayan: Xtream kategorilerine hesap adı ("GUEK · ULUSAL" ya da tek "GUEK" kategorisi). Tek kategori 1.037 kanalı tek listeye toplar; ön ek TV'deki dar sütunda her satırı uzatır ve tek hesapta bilgi vermez.
+- Ayar yok.
+- Test (yalıtılmış Jellyfin 12.4, gerçek Free-TV listesi): ad "Ücretsiz" → kategori "Ücretsiz" 5001–5015; "TRT" yapılınca kategori "TRT", TRT 1'in kimliği aynı; iki grup + ikinci liste → "TRT · Turkey", "TRT · Turkmenistan", "Yerel"; ad boş → "Turkey"; aynı ayarla tekrar uygulamada değişiklik yok.
 
 ## 1.7.0.0 — Ek M3U listeleri
 
