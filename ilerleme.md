@@ -42,6 +42,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 ---
 
+## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): gece altyazı görevi kapatıldı
+
+- Sorun: Jellyfin'in "Eksik altyazıları indir" görevi (her 24 saatte bir) her gece 379-502 dakika sürüyordu ve 04:00 senkronizasyonu ile 05:00 zinciriyle çakışıyordu. Son üç haftada yalnızca 3 altyazı indi (en az biri akşam, elle arama). Günlükteki OpenSubtitles hataları (günde ~150, "Pagination too deep ... offset 1000") bu görevden; sitenin 1.000 sonuç sınırı, zararsız.
+- Olası neden (tahmin, kaynakta doğrulanmadı): Filmler ve Diziler kütüphanelerinde "yalnızca tam eşleşen altyazı" açık; tam eşleşme dosya özetine bakar, `.strm` öğelerde gerçek dosya yok. OpenSubtitles hesabının hakkı günde 20 indirme.
+- Yapılan: görevin zamanlaması kaldırıldı (`ScheduledTasks/2c66a88b-....js` = `[]`). İzlerken elle altyazı arama ve Bazarr (indirilen dosyalar) aynen çalışır. Kütüphanelerin altyazı dili (`tur`) değişmedi.
+- Geri alma: Pano > Zamanlanmış görevler > Eksik altyazıları indir > her 24 saatte bir tetikleyici ekle. Eski ayar: `backups/altyazi-gorevi-20270101-1219/tetikleyiciler.json`.
+
 ## 1.5.29.0 — Açıklama çevirme görevi gerçekten çalışıyor
 
 - **Sorun:** 1.5.28.0 canlıda hiçbir açıklamayı çevirmedi (12.12.2026 18:40: 0 öğe, 1248 sn, kalan 13.320). Süre sınırı, İngilizce kalanların listesi çıkarılırken doluyordu.
