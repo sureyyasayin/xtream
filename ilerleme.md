@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.5.30.0 | 01.01.2027 | Açılan Xtream film ve bölümüne Türkçe altyazı aynı açılışta iner (dublajlı ve altyazılıya inmez) |
 | 1.5.29.0 | 12.12.2026 | İngilizce kalan açıklamaların çevrilmesi gerçekten çalışıyor (liste çıkarma 19 dk → 7 sn) |
 | 1.5.28.0 | 12.12.2026 | Açıklama çevirme görevi hızlı ve süre sınırlı; favori yeni bölümler indirilen bölümleri de sayar |
 | 1.5.27.0 | 12.12.2026 | Ana sayfada favori dizilerin yeni bölümleri; listede son eklenen film ve diziler; İngilizce kalan açıklamalar Türkçeye |
@@ -41,6 +42,16 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.5.30.0 — Açılan filme altyazı
+
+- İstek: film ya da bölüm açılınca altyazı hemen insin (Bazarr ya da Jellyfin).
+- Bulgu: Bazarr Xtream `.strm` ile çalışamaz (gerçek video dosyası yok; günlükte "cannot be found for analysis"). Jellyfin 12.4 kaynağı: `MediaSourceManager.GetPlaybackMediaSources` her `.strm` açılışında (PlaybackInfo) öğeyi `FullRefresh` + uzaktan inceleme ile yeniler; `FFProbeVideoInfo.AddExternalSubtitlesAsync` bu sırada kütüphanenin altyazı dilleri için `SubtitleDownloader`'ı çalıştırır (o dilde metin altyazı ya da "ses dili aynıysa" açıkken o dilde ses varsa aramaz); inen dosya aynı yanıtta listelenir. Canlıda hiçbir şey inmiyordu çünkü "yalnızca tam eşleşme" açık ve tam eşleşme dosya özetine bakar. Canlıda oynatılmış Xtream içeriğinin ~%75'inde Türkçe ses ya da gömülü Türkçe altyazı var (filmler 64/90, bölümler 108/139).
+- Yapılan: `AutoSubtitles.cs`. `XtreamSubtitleProvider` (ISubtitleProvider, DI kaydı) yalnızca PlaybackInfo kapsamında (AsyncLocal, `AutoSubtitleMiddleware`) ve yalnızca `.strm` için diğer kaynakları tam eşleşmesiz arar, en uygununu verir. Tarama ve gece görevi kapsam dışı: günlük indirme hakkı (Open Subtitles ücretsiz: 20) taramada harcanmaz. Ara katman ilk kullanımda kütüphanede "ses dili aynıysa indirme"yi bir kez açar (`subtitle-libraries.json`), kullanıcı kapatırsa dokunmaz. Arama 6 sn, indirme 10 sn sınırlı.
+- Ayar: **Açılan Xtream film ve bölümüne altyazı indir** (`AutoSubtitles`, varsayılan açık).
+- Test (yalıtılmış Jellyfin 12.4, sahte yayın ve sahte altyazı kaynağı; gerçek hesap kullanılmadı): tarama yalnızca tam eşleşmeli arama yaptı, indirme yok; Türkçe sesli filmde ve gömülü Türkçe altyazılı filmde arama yok; İngilizce filmde ve dizi bölümünde altyazı aynı PlaybackInfo yanıtında (`tur`, harici) göründü, kamera kaydının değil WEB-DL'nin altyazısı seçildi; ikinci açılışta yeniden inmedi; sağlayıcıya ek bağlantı yok (açılış başına 1 istek, Jellyfin'in kendi incelemesi); ayar kapalıyken inmedi; kullanıcının kapattığı ses ayarı geri açılmadı. İlk denemede indirme kimliği kaynağı atlayıp gerçek kaynağa çift önekle gidiyordu (gerçek Open Subtitles reddederdi): sonuçların `ProviderName`'i bu kaynağa çevrildi, katı sahte kaynakla yeniden denendi.
+- Canlıda beklenen maliyet: altyazı gereken ilk açılışta oynatma ~1 sn geç başlar (canlıda arama 0,3 sn, indirme ~0,7 sn ölçüldü).
+- Aynı gün sunucu (eklenti dışı): ilk kullanıcı hesabında altyazı dili Türkçe yapıldı (diğerinde zaten Türkçe); gömülü Türkçe altyazılar artık o hesapta da kendiliğinden açılır. Yedek `backups/kullanici-altyazi-20270101-1238/`.
 
 ## 01.01.2027 — Sunucu tarafı değişiklik (eklenti dışı): indirilen kopya izlenmeden kalkar
 

@@ -173,6 +173,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool LocalizeTexts { get; set; } = true;
 
     /// <summary>
+    /// Oynatilan Xtream film/bolumunde kutuphanenin altyazi dilinde (Kutuphane > Altyazilar) altyazi yoksa,
+    /// oynatma baslamadan en uygun altyaziyi indir. Turkce ses ya da gomulu Turkce altyazi varsa inmez.
+    /// Bir altyazi eklentisi (or. Open Subtitles) kurulu olmali.
+    /// </summary>
+    public bool AutoSubtitles { get; set; } = true;
+
+    /// <summary>
     /// Saglayicida bosluksuz bitisik yazilmis adlari (or. "AfterTruthDisinformationandtheCostofFakeNews") duzelt:
     /// dogru ad ve TMDb kimligi Xtream film kunyesinden alinir, alinamazsa ad buyuk harflerden bolunur.
     /// </summary>

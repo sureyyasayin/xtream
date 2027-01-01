@@ -19,6 +19,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<StaleChannelCleanupService>();
         serviceCollection.AddHostedService<LiveTunerSettingsService>();
 
+        // Jellyfin altyazi kaynaklarini servis kaydindan alir (SubtitleManager: IEnumerable<ISubtitleProvider>).
+        serviceCollection.AddSingleton<MediaBrowser.Controller.Subtitles.ISubtitleProvider, XtreamSubtitleProvider>();
+
         // Jellyfin 12.x kanallari (IChannel) yalnizca servis kaydindan alir.
         serviceCollection.AddSingleton<IChannel, XtreamLiveChannel>();
         serviceCollection.AddSingleton<IChannel, XtreamVodChannel>();
@@ -34,6 +37,7 @@ public class WebClientInjectionStartupFilter : IStartupFilter
         return app =>
         {
             app.UseMiddleware<WebClientInjectionMiddleware>();
+            app.UseMiddleware<AutoSubtitleMiddleware>();
             app.UseMiddleware<LiveDirectPlayMiddleware>();
             app.UseMiddleware<LiveTvZapMiddleware>();
             app.UseMiddleware<LiveTvFailureMiddleware>();
