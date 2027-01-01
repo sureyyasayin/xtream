@@ -40,7 +40,7 @@ Kütüphane büyüktür: yaklaşık 14 bin film, 2.800 dizi, 86 bin bölüm.
 - **05:00** `scripts/gece-guncelle.py`: Jellyfin'in işi bitince Radarr/Sonarr kayıtlarını eşitler, `yer-ac.py`'yi çağırır, Seerr taramasını başlatır. Silme korumalıdır (`--max-delete=N`, `--dry-run`).
 - `scripts/istek-yonlendir.py` sürekli çalışır (cron, yaklaşık 10 saniyede bir): Xtream'de bir kısmı olan dizi Seerr'den istenince kaydı `/data/indirilen`'e çevirir, yalnızca eksik bölümleri izletir.
 - `scripts/sahte-indirme.py`: `istek-yonlendir.py` 5 dakikada bir çağırır. Radarr/Sonarr kuyruğundaki bir indirmenin içinde program dosyası (`.exe` vb.) varsa indirmeyi siler, kara listeye alır, yenisi aranır. qBittorrent bu dosyaları zaten indirmez (hariç tutulan dosya adları). Kapama `scripts/sahte-indirme.json` `{"acik": false}`, deneme `--dry-run`.
-- `scripts/yer-ac.py`: Seerr ile inmiş, izlenmiş ve Xtream'e gelmiş dosyayı `media/cop`'a taşır, 7 gün sonra siler. Açma/kapama `scripts/yer-ac.json`. Listele `--cop`, geri al `--geri-al <ad>`.
+- `scripts/yer-ac.py`: Seerr ile inmiş ve Xtream'e gelmiş dosyayı (yarıda bırakılmamışsa; `"izlenmesini_bekle": false`) `media/cop`'a taşır, 7 gün sonra siler. Açma/kapama `scripts/yer-ac.json`. Listele `--cop`, geri al `--geri-al <ad>`.
 - Hepsinin günlüğü: `scripts/gece-guncelle.log`.
 
 ## Erişim ve sırlar
@@ -114,7 +114,7 @@ Gerekçe doğmadan yeniden açma; değiştirmek gerekiyorsa nedenini söyleyip s
 - Filmler, Diziler ve Canlı TV kütüphaneleri eskisi gibi kalır. Xtream kategorileri koleksiyon olarak eklenmez, ayrı "Xtream ..." kutularında gezilir (17.11.2026).
 - İndirme yalnızca Seerr isteğiyle başlar, otomatik indirme yok (08.12.2026).
 - İndirmeler HD ya da Full HD, küçük, çok kaynaklı ve spam'siz olur: Radarr/Sonarr/Seerr profili "HD kota dostu" (film en çok ~3,6 GB, bölüm ~1,35 GB, en az 3 kaynak) (12.12.2026).
-- İzlenen indirme, aynı bölüm Xtream'e gelince kendiliğinden silinir (12.12.2026).
+- İndirilen film ya da bölüm, Xtream'e gelince izlenmesi beklenmeden kendiliğinden silinir; yarıda bırakılmışsa bitince (01.01.2027; önceden yalnızca izlenmişse, 12.12.2026).
 - İndirilen bölüm ayrı bir yerde değil, aynı dizinin içinde görünür (12.12.2026).
 - İngilizce kalan açıklamalar Türkçeye çevrilir (12.12.2026).
 - Sunucudaki her şey geceleri kendiliğinden güncellenir; Jellyfin hariç (11.12.2026).
