@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.5.30.0",
+        "changelog": "Acilan Xtream film ve bolumune Turkce altyazi oynatma baslamadan iner ve ayni acilista secilebilir; dublajli ya da altyazili icerige inmez (varsayilan acik)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.5.30.0.zip",
+        "checksum": "abe3c41bd037a234164ace40689876e6",
+        "timestamp": "2027-01-01T12:55:32Z"
+      },
+      {
         "version": "1.5.29.0",
         "changelog": "Ingilizce kalan film, dizi ve bolum aciklamalari artik gercekten Turkceye cevrilir; buyuk kutuphanede gorev suresini liste cikarirken dolduruyordu (19 dakika yerine 7 saniye).",
         "targetAbi": "12.4.0.0",
