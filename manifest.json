@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.7.0",
+        "changelog": "Adres alanina M3U baglantisi yapistirinca adres, kullanici adi ve sifre ondan alinir (ana ve yedek hesaplar, ayar gerekmez)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.7.0.zip",
+        "checksum": "dbef53fdb77b5784f1f3a54ea28d7671",
+        "timestamp": "2027-01-01T23:01:34Z"
+      },
+      {
         "version": "1.6.6.0",
         "changelog": "Izleme siniri dolu penceresinde hangi hesaptan acilacagi secilir; o hesaptaki izleme durdurulur (ayar gerekmez)",
         "targetAbi": "12.4.0.0",
