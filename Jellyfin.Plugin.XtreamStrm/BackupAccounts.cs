@@ -25,6 +25,12 @@ public sealed class BackupIndex
     public List<BackupEntry> Series { get; set; } = new();
 
     public List<BackupEntry> Live { get; set; } = new();
+
+    /// <summary>
+    /// Ana hesapla ayni saglayici (ayni icerik numaralari): film, bolum ve kanal numarasiyla bulunur, adla aranmaz.
+    /// Gece listesinde kutuphanedeki filmlerin numaralari karsilastirilarak belirlenir.
+    /// </summary>
+    public bool SameProvider { get; set; }
 }
 
 public sealed class BackupEntry
@@ -303,6 +309,7 @@ public static partial class BackupAccounts
                 return key.Length == 0 ? null : new BackupEntry { Id = id, Key = key, Rank = rank, Name = name.Trim() };
             }).ConfigureAwait(false) ?? index.Live;
 
+            index.SameProvider = IsSameProvider(index.Movies, plugin.VodCatalogPath);
             if (errors.Count < 3)
             {
                 CatalogStore.Save(path, index);
@@ -310,14 +317,48 @@ public static partial class BackupAccounts
 
             var state = await ReadStateAsync(cfg, slot, true, ct).ConfigureAwait(false);
             var use = state is { Reachable: true, Usable: true, Active: >= 0 } ? $", izleme {state.Active}/{(state.Max > 0 ? state.Max.ToString(CultureInfo.InvariantCulture) : "sinirsiz")}" : string.Empty;
+            var same = index.SameProvider ? ", ana hesapla ayni saglayici" : string.Empty;
             var line = errors.Count == 0
-                ? $"{slot.Label}: {index.Movies.Count} film, {index.Series.Count} dizi, {index.Live.Count} kanal{use}"
-                : $"{slot.Label}: {(errors.Count >= 3 ? "baglanilamadi" : "eksik")} ({errors[0]}); {index.Movies.Count} film, {index.Series.Count} dizi, {index.Live.Count} kanal{use}";
+                ? $"{slot.Label}: {index.Movies.Count} film, {index.Series.Count} dizi, {index.Live.Count} kanal{use}{same}"
+                : $"{slot.Label}: {(errors.Count >= 3 ? "baglanilamadi" : "eksik")} ({errors[0]}); {index.Movies.Count} film, {index.Series.Count} dizi, {index.Live.Count} kanal{use}{same}";
             lines.Add(line);
             logger.LogInformation("Xtream STRM: yedek hesap {Line}", line);
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// Yedek hesap ana hesapla ayni saglayici mi: kutuphanedeki filmlerden yedekte ayni numarayla bulunanlarin
+    /// en az %85'inin adi da ayni olmali (en az 20 film). Farkli saglayicida numaralar baska filmlere denk gelir.
+    /// </summary>
+    internal static bool IsSameProvider(List<BackupEntry> movies, string vodCatalogPath)
+    {
+        if (movies.Count == 0)
+        {
+            return false;
+        }
+
+        var byId = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var m in movies)
+        {
+            byId.TryAdd(m.Id, m.Key);
+        }
+
+        int both = 0, same = 0;
+        foreach (var item in CatalogStore.Load<VodCatalog>(vodCatalogPath).Categories.SelectMany(c => c.Items))
+        {
+            if (byId.TryGetValue(item.Id, out var key))
+            {
+                both++;
+                if (key == TitleKey(item.Name))
+                {
+                    same++;
+                }
+            }
+        }
+
+        return both >= 20 && same >= both * 0.85;
     }
 
     // ------------------------------------------------------------------ hesap durumu
@@ -506,30 +547,61 @@ public static partial class BackupAccounts
             var index = CatalogStore.Load<BackupIndex>(IndexPath(slot.Key));
             var client = ClientFor(cfg, slot, Api);
             string? url = null;
-            if (kind == "movie" && FindMovie(index.Movies, item) is { } mv)
+            var status = 0;
+            var how = "adla";
+
+            // Ayni saglayici: icerik ayni numarayla durur (bolumde istek gerekmez, filmde listede olmali).
+            if (index.SameProvider)
             {
-                url = client.MovieUrl(mv.Id, mv.Ext ?? ext);
-            }
-            else if (kind == "series" && item is Episode ep && await FindEpisodeAsync(cfg, slot, index, ep, ct).ConfigureAwait(false) is { } e)
-            {
-                url = client.EpisodeUrl(e.Id, e.Ext);
+                string? sameUrl = kind == "movie"
+                    ? index.Movies.FirstOrDefault(m => m.Id == id) is { } sm ? client.MovieUrl(sm.Id, sm.Ext ?? ext) : null
+                    : client.EpisodeUrl(id, ext);
+                if (sameUrl != null)
+                {
+                    status = await ProbeAsync(sameUrl, ct).ConfigureAwait(false);
+                    if (status is > 0 and < 400)
+                    {
+                        url = sameUrl;
+                        how = "numarasiyla";
+                    }
+                }
             }
 
             if (url == null)
             {
-                continue;
-            }
+                string? byName = null;
+                if (kind == "movie" && FindMovie(index.Movies, item) is { } mv)
+                {
+                    byName = client.MovieUrl(mv.Id, mv.Ext ?? ext);
+                }
+                else if (kind == "series" && item is Episode ep && await FindEpisodeAsync(cfg, slot, index, ep, ct).ConfigureAwait(false) is { } e)
+                {
+                    byName = client.EpisodeUrl(e.Id, e.Ext);
+                }
 
-            var status = await ProbeAsync(url, ct).ConfigureAwait(false);
-            if (status is <= 0 or >= 400)
-            {
-                logger.LogInformation("Xtream STRM: {Name} yedek hesapta ({Label}) da acilmadi ({Status}).", item.Name, slot.Label, status);
-                continue;
+                if (byName == null)
+                {
+                    if (status != 0)
+                    {
+                        logger.LogInformation("Xtream STRM: {Name} yedek hesapta ({Label}) da acilmadi ({Status}).", item.Name, slot.Label, status);
+                    }
+
+                    continue;
+                }
+
+                status = await ProbeAsync(byName, ct).ConfigureAwait(false);
+                if (status is <= 0 or >= 400)
+                {
+                    logger.LogInformation("Xtream STRM: {Name} yedek hesapta ({Label}) da acilmadi ({Status}).", item.Name, slot.Label, status);
+                    continue;
+                }
+
+                url = byName;
             }
 
             Remembered[rememberKey] = (url, slot.Label, DateTime.UtcNow + RememberFor);
             NoteDevice(deviceId, slot);
-            logger.LogInformation("Xtream STRM: {Name}: {Reason}; {Label} hesabindan aciliyor.", item.Name, reason, slot.Label);
+            logger.LogInformation("Xtream STRM: {Name}: {Reason}; {Label} hesabindan aciliyor ({How} bulundu).", item.Name, reason, slot.Label, how);
             var note = reason.StartsWith("ana hesap dolu", StringComparison.Ordinal)
                 ? $"{Cap(primary.Label)} başka bir yerde izleniyor; {slot.Label} hesabından açılıyor."
                 : $"{Cap(primary.Label)} ile açılmadı; {slot.Label} hesabından açılıyor.";
@@ -668,9 +740,9 @@ public static partial class BackupAccounts
     /// Canli kanal icin hesap secer. primaryFailed=false: yalnizca ana hesap doluysa/kullanilamiyorsa yedege gecilir;
     /// true: ana hesapta kanal (ve yedek kanallari) acilmadi. Null: ana hesapla devam (eski davranis).
     /// </summary>
-    public static async Task<Choice?> ChooseLiveAsync(PluginConfiguration cfg, string? channelName, string ext, string? deviceId, bool primaryFailed, ILogger logger, CancellationToken ct)
+    public static async Task<Choice?> ChooseLiveAsync(PluginConfiguration cfg, string? channelName, string ext, string? deviceId, bool primaryFailed, ILogger logger, CancellationToken ct, string? streamId = null)
     {
-        if (!Enabled(cfg) || string.IsNullOrWhiteSpace(channelName))
+        if (!Enabled(cfg) || (string.IsNullOrWhiteSpace(channelName) && string.IsNullOrEmpty(streamId)))
         {
             return null;
         }
@@ -694,11 +766,7 @@ public static partial class BackupAccounts
             reason = "kanal ana hesapta acilmadi";
         }
 
-        var (key, rank) = LiveKey(channelName);
-        if (key.Length == 0)
-        {
-            return null;
-        }
+        var (key, rank) = string.IsNullOrWhiteSpace(channelName) ? (string.Empty, 3) : LiveKey(channelName);
 
         foreach (var slot in slots.Skip(1))
         {
@@ -710,10 +778,19 @@ public static partial class BackupAccounts
 
             var index = CatalogStore.Load<BackupIndex>(IndexPath(slot.Key));
             var client = ClientFor(cfg, slot, Api);
-            var cands = index.Live
+            var cands = key.Length == 0 ? new List<BackupEntry>() : index.Live
                 .Where(e => e.Key == key)
                 .OrderBy(e => e.Rank == rank ? 0 : e.Rank > rank ? e.Rank - rank : 10 + rank - (e.Rank ?? 3))
-                .Take(3);
+                .Take(3)
+                .ToList();
+
+            // Ayni saglayici: ayni numarali kanal (kalitesi de ayni) once denenir.
+            if (index.SameProvider && streamId != null && index.Live.FirstOrDefault(e => e.Id == streamId) is { } same)
+            {
+                cands.RemoveAll(e => e.Id == same.Id);
+                cands.Insert(0, same);
+            }
+
             foreach (var c in cands)
             {
                 var url = client.LiveUrl(c.Id, ext);

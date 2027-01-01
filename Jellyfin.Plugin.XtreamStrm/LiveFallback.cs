@@ -101,7 +101,7 @@ public static partial class LiveFallback
 
             try
             {
-                var b = await BackupAccounts.ChooseLiveAsync(cfg, original?.Name, ext, deviceId, primaryFailed, logger, ct).ConfigureAwait(false);
+                var b = await BackupAccounts.ChooseLiveAsync(cfg, original?.Name, ext, deviceId, primaryFailed, logger, ct, streamId).ConfigureAwait(false);
                 return b == null ? null : new Result(streamId, b.Url, null, original?.Name, b.Name, false, false, b.Note);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.1.0 | 01.01.2027 | Yedek hesap ana hesapla aynı sağlayıcıdansa film, bölüm ve kanal adla değil numarasıyla bulunur |
 | 1.6.0.0 | 01.01.2027 | Yedek Xtream hesapları: ana hesap doluysa ya da içeriği vermiyorsa aynı içerik başka hesaptan açılır; hepsi doluyken Oynat'ta "İzleme sınırı dolu" sorusu |
 | 1.5.30.0 | 01.01.2027 | Açılan Xtream film ve bölümüne Türkçe altyazı aynı açılışta iner (dublajlı ve altyazılıya inmez) |
 | 1.5.29.0 | 12.12.2026 | İngilizce kalan açıklamaların çevrilmesi gerçekten çalışıyor (liste çıkarma 19 dk → 7 sn) |
@@ -43,6 +44,12 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.1.0 — Aynı sağlayıcının hesabı numarayla
+
+- Bulgu (canlı, salt okunur + yedek hesaba 3 liste isteği): kullanıcının yedek hesabı ana hesapla aynı sağlayıcının başka hesabı (adresler farklı alan adı). Yedekte 27.403 film, 2.982 dizi, 1.163 kanal; kütüphanede olmayan ~15.700 filmin ~15.000'i ana hesapta bilerek seçilmemiş kategoriler (yetişkin, sesli kitap), dizide eğitim/müzik/spor. Yani 2. adım (yedek içeriği kütüphaneye) bu hesaplar için bir şey katmıyor; kullanıcı kararıyla bekletildi. Kütüphanedeki 13.947 filmin 12.365'i yedekte aynı numarada; yedekte yılı olan film yalnızca 11.145 (adla eşleme yılsız filmde çoğu zaman vazgeçiyordu).
+- Yapılan: gece listesinde `BackupIndex.SameProvider` (kütüphane filmlerinin numara + ad karşılaştırması, %85, en az 20). Aynı sağlayıcıda film, bölüm ve kanal önce aynı numarayla denenir; bölüm için sağlayıcıya ek istek gitmez. Açılmazsa eskisi gibi adla aranır. Günlükte "(numarasiyla bulundu)" / "(adla bulundu)". Ayar yok; hesap denemesinde "ana hesapla ayni saglayici" yazar. Mevcut kurulumda ilk gece listesinden (ya da "Kaydet ve yedek hesapları dene"den) sonra devreye girer.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı): aynı numaralı hesap doğru işaretlendi, farklı sağlayıcı işaretlenmedi; ana hesap doluyken adı belirsiz film (aynı adlı iki yılsız kayıt) numarasıyla açıldı, yedekte olmayan film yanlış numaraya gitmedi (ana hesapla devam), bölüm `get_series_info` olmadan numarasıyla, adı farklı kanal numarasıyla açıldı; aynı hesap da doluyken farklı sağlayıcıdan adla açıldı.
 
 ## 1.6.0.0 — Yedek Xtream hesapları ve "izleme sınırı dolu" sorusu
 
@@ -429,7 +436,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 
 ## Sıradaki / açık işler
 
-- **Yedek hesap içeriği (2. adım), tasarım kabul edildi 01.01.2027:**
+- **Yedek hesap içeriği (2. adım), tasarım kabul edildi 01.01.2027, bekletiliyor** (kullanıcının yedek hesabı aynı sağlayıcıdan, yeni içerik getirmiyor; farklı sağlayıcı eklenince başlanacak):
   - Görünüm: Filmler/Diziler'de tek kart (aynı içerik iki hesapta varsa öndeki hesap sahip, diğeri yedek bağlantı); ana hesapta eksik bölümler aynı dizinin içinde; Canlı TV'de yalnızca yedekte olan kanallar ana hesabın bloklarından sonra (ör. 1001'den); Xtream kutularında yedek kategorileri hesap adıyla ("Yedek 1 · SİNEMA").
   - Ayar: her yedek hesap satırında "Kategorileri seç" (film, dizi, canlı); "Kaydet ve yedek hesapları dene" önce ne ekleneceğini sayar ("ana hesapta olmayan N film, N dizi, N bölüm, N kanal").
   - Eşleme 1. adımın kuralları (TMDb, yoksa ad+yıl; bölüm dizi+SxxEyy); emin olunmazsa ayrı içerik.
