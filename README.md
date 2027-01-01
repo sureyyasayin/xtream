@@ -56,6 +56,16 @@ Birden fazla Xtream hesabınız varsa (farklı sağlayıcılar da olabilir) heps
 - **Sınır:** Şifre gizliliği kapalıyken (kısayollarda sağlayıcının asıl adresi yazılıyken) filmin ilk incelemesini Jellyfin kendisi ana hesaptan yapar; ana hesap doluysa bu inceleme başarısız olur ama film yine yedek hesaptan açılır. Şifre gizliliği açıkken (varsayılan) her şey seçilen hesaptan yapılır.
 - Şimdilik yalnızca ana hesapta olan içerik kütüphaneye gelir; yedek hesaplarda olup ana hesapta olmayan içerik henüz eklenmez.
 
+## Ek M3U listeleri (ücretsiz kanallar)
+
+Xtream hesabının yanında, internette herkese açık yayınlanan M3U kanal listelerini (ör. ücretsiz ulusal kanallar) de Canlı TV'ye ekleyebilirsiniz. Eklenti hiçbir liste içermez; listeyi ve bağlantısını siz seçersiniz.
+
+- Ayarlar sayfasında **Ek M3U listeleri** bölümünde **Liste ekle**'ye basın, bir ad (ör. "Free-TV") ve listenin M3U bağlantısını girin, **Grupları getir**'e basın. Listedeki gruplar (çoğu listede ülkeler) kanal sayılarıyla gelir; arama kutusuna yazarak (ör. "Turkey") bulup istediklerinizi işaretleyin. Birden çok liste eklenebilir; "Bu listeyi kullan" işareti listeyi silmeden kapatır.
+- **Kaydet ve listeleri uygula** seçilen grupların kanallarını tek tek dener ve sonucu yazar (ör. "Free-TV · Turkey: 16 kanal, 15 açılıyor, 1 açılmadı (TRT Belgesel)"). **Açılmayan kanallar eklenmez**; her gece senkronizasyonda yeniden denenir, düzelen geri gelir, kapanan kalkar. Liste o gece alınamazsa önceki hali kullanılır, hiçbir kanal açılmazsa (ör. internet kesintisi) mevcut kanallar olduğu gibi kalır.
+- Kanallar Xtream kanallarının arkasına, 5001'den başlayan numaralarla eklenir; her grup kendi numara bloğunu alır (5001, 5101, 5201…) ve izlerken açılan kanal listesinde ayrı kategori olarak görünür. Bir grup eklenip çıkarılınca sonraki grupların numaraları kayabilir; favoriler ve izleme geçmişi numaraya değil kanala bağlıdır, kaybolmaz.
+- Bu kanallar Xtream hesabını kullanmaz: izleme sınırı sorusu ve yedek hesaba geçiş yoktur. Yayını (cihaz doğrudan açamadığı için) Jellyfin sunucusu aktarır.
+- Toplam en çok 2.000 ek kanal alınır. Bütün listeler kapatılınca ya da silinip uygulanınca ek kanallar Canlı TV'den kalkar.
+
 ## Ayarlar hakkında
 
 - **İstekler arası bekleme:** Çoğu Xtream sağlayıcısı kısa sürede çok istek gelince bir süre yanıt vermez. Varsayılan 2500 ms çoğu sağlayıcı için güvenlidir; sağlayıcınız izin veriyorsa düşürebilirsiniz.

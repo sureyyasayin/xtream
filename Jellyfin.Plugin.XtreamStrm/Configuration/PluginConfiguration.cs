@@ -38,6 +38,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Yedek hesaplar kullanilsin (hesap girilmemisse etkisi yok).</summary>
     public bool UseBackupAccounts { get; set; } = true;
 
+    /// <summary>
+    /// Ek M3U listeleri (Xtream olmayan, ornegin ucretsiz kanallar). Secilen gruplarin acilan kanallari Canli TV'ye
+    /// Xtream kanallarinin arkasina eklenir (ExtraPlaylists). Bos: ek kanal yok.
+    /// </summary>
+    public ExtraM3u[] ExtraM3us { get; set; } = Array.Empty<ExtraM3u>();
+
     /// <summary>Film .strm dosyalarinin yazilacagi klasor (container icindeki yol).</summary>
     public string MoviesPath { get; set; } = "/data/movies";
 
@@ -219,6 +225,20 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Senkronizasyon bitince kutuphane taramasi baslat.</summary>
     public bool ScanLibraryAfterSync { get; set; } = true;
+}
+
+/// <summary>Ek M3U listesi: adres ve secilen gruplar (group-title; ornegin ulkeler).</summary>
+public class ExtraM3u
+{
+    /// <summary>Ekranda gorunen ad (bos ise "M3U 1", "M3U 2"...).</summary>
+    public string Name { get; set; } = string.Empty;
+
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>Secilen gruplar; bos ise listeden kanal gelmez.</summary>
+    public string[] Groups { get; set; } = Array.Empty<string>();
+
+    public bool Enabled { get; set; } = true;
 }
 
 /// <summary>Yedek Xtream hesabi.</summary>

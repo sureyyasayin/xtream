@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.0.0 | 02.01.2027 | Ek M3U listeleri: ücretsiz kanal listelerinden seçilen grupların (ör. ülke) açılan kanalları Canlı TV'ye eklenir |
 | 1.6.7.0 | 02.01.2027 | Adres alanına M3U bağlantısı yapıştırınca adres, kullanıcı adı ve şifre ondan alınır |
 | 1.6.6.0 | 01.01.2027 | "İzleme sınırı dolu" penceresinde hangi hesaptan açılacağı seçilir |
 | 1.6.5.0 | 01.01.2027 | "İzleme sınırı dolu" penceresi her hesabın durumunu yazar |
@@ -50,6 +51,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.0.0 — Ek M3U listeleri
+
+- İstek: Free-TV listesinin (`github.com/Free-TV/IPTV`, 2.202 kanal, 97 grup) Canlı TV'de kullanılması; "yalnızca Türkiye kanalları gelsin, istediğim ülkeyi seçebileyim", "başka M3U'lar da ekleyebileyim", "açılmayanlar otomatik elensin" (02.01.2027).
+- Yapılan: ayarlarda "Ek M3U listeleri" bölümü (ad, bağlantı, "Grupları getir" ile aranabilir grup listesi, "Bu listeyi kullan", "Kaydet ve listeleri uygula"). Seçilen grupların kanalları tek tek denenir, açılanlar ikinci bir M3U tuner'ı ("Ek M3U listeleri") olarak Xtream kanallarının arkasına (5001'den, grup başına 100'lük blok) eklenir ve izlerken listesinde ayrı kategori olur. Her gece yeniden denenir. Bu kanallarda izleme sınırı sorusu ve yedek hesap yoktur, yayını Jellyfin aktarır. Ayrıntı MIMARI.md (`ExtraPlaylists.cs`).
+- Ayrıca: yedek hesap deneme sonucu da (1.6.0.0'dan beri) tek paragrafa sıkışıyordu; Jellyfin'in `.fieldDescription` kuralı satır sonlarını eziyordu, iki sonuç kutusu da satır satır yazar.
+- Ayar: `ExtraM3us` (boş: özellik yok, eski davranış).
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı + gerçek Free-TV listesi + yerel deneme listesi): "Grupları getir" Free-TV'de 97 grup (Turkey 16), bozuk adreste "sunucu 404 döndürdü". Uygulama 4 sn: "Free-TV · Turkey: 16 kanal, 15 açılıyor, 1 açılmadı (TRT Belgesel)", "Yerel · Test: 2 kanal, 1 açılıyor, 1 açılmadı"; kanallar 5001–5015 ve 5101, Xtream kanalı numarası 1'de kaldı, kategoriler birleşik. İkinci uygulamada değişiklik yok. İki Xtream hesabı doluyken Xtream kanalında soru çıktı, TRT 1/2/Haber sorusuz açıldı (Jellyfin HLS); https yolu da. Chrome'da ayar sayfası: grup arama ("tur" → Turkey, Turkmenistan), işaretleme, uygula (24 kanal), TRT 1 tarayıcıda oynadı. Listeler kapatılınca ek kanallar, tuner ve kategoriler kalktı, Xtream kanalı kaldı. Günlükte eklenti hatası yok.
 
 ## 1.6.7.0 — M3U bağlantısından hesap
 
