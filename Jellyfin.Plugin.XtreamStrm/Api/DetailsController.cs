@@ -45,7 +45,8 @@ public class DetailsController : ControllerBase
     [HttpGet("{itemId}")]
     public async Task<ActionResult> Get(Guid itemId, CancellationToken cancellationToken)
     {
-        if (Plugin.Instance?.Configuration.DetailInfo != true
+        var cfg = Plugin.Instance?.Configuration;
+        if (cfg?.DetailInfo != true
             || RequestUser.Of(this, _userManager) is not { } user
             || _libraryManager.GetItemById<BaseItem>(itemId, user) is not { } item
             || item is not (Movie or Series))
@@ -58,7 +59,7 @@ public class DetailsController : ControllerBase
             ? number.ToString(CultureInfo.InvariantCulture)
             : null;
         var details = tmdb != null
-            ? await TmdbDetails.GetAsync(_httpClientFactory, tv, tmdb, _logger, cancellationToken).ConfigureAwait(false)
+            ? await TmdbDetails.GetAsync(_httpClientFactory, tv, tmdb, cfg.WatchButtons, _logger, cancellationToken).ConfigureAwait(false)
             : null;
         if (details == null)
         {
@@ -76,6 +77,7 @@ public class DetailsController : ControllerBase
             type = tv ? "Series" : "Movie",
             tmdb,
             rows = rows.Select(r => new { label = r.Label, value = r.Value }),
+            providers = details.Providers.Select(p => new { name = p.Name, logo = p.Logo, url = cfg.WatchButtons ? p.Url : null, direct = p.Direct }),
             collection = details.Collection.Count > 1
                 ? new { name = details.CollectionName, items = CollectionCards(details.Collection, item, tmdb!, user) }
                 : null

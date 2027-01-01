@@ -121,6 +121,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Film ve dizi sayfasina ek bilgiler (durum, tarihler, butce, ulke, yayin yeri...) ve serinin filmlerini ekle.</summary>
     public bool DetailInfo { get; set; } = true;
 
+    /// <summary>Film ve dizi sayfasindaki yayin yerleri "Platformda ac" dugmesi olsun (Netflix, Disney+ ve Apple TV'de filmin kendi sayfasi; adresler Wikidata'dan). TV'de yalnizca ad yazar.</summary>
+    public bool WatchButtons { get; set; } = true;
+
     /// <summary>Ana sayfada kullanicinin favori dizilerine son gelen, izlenmemis bolumler.</summary>
     public bool FavoriteEpisodes { get; set; } = true;
 
