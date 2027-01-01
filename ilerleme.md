@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.6.5.0 | 01.01.2027 | "İzleme sınırı dolu" penceresi her hesabın durumunu yazar |
 | 1.6.4.0 | 01.01.2027 | https adresle açılan tarayıcıda canlı kanal da ana hesap doluyken yedek hesaptan açılır |
 | 1.6.3.0 | 01.01.2027 | Film/dizi sayfasında "Platformda aç" düğmeleri (Netflix, Disney+, Prime Video, Tivibu...); ayarla kapatılabilir |
 | 1.6.2.0 | 01.01.2027 | Yedeğe geçiş yazısı oynatıcının üstünde (LG TV'de de); ayarla kapatılabilir |
@@ -47,6 +48,14 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.6.5.0 — Dolu penceresinde her hesabın durumu
+
+- Sorun (canlı, 20:44–20:54): PC'de canlı kanal açılınca "İzleme sınırı dolu; şu an izleniyor: LG Smart TV: Kardaki İzler" çıktı. Sağlayıcıya göre iki hesap da 1/1 doluydu (2 dk boyunca 6 ölçüm), Jellyfin'de yalnızca TV izliyordu, sunucunun sağlayıcıya açık bağlantısı yoktu. Pencere yalnızca TV'yi yazdığı için kullanıcı yedeğin neden kullanılmadığını göremedi. TV filmi 20:15'te (kurulumdan sonra) yeniden açmış ve yedek hesaba geçmişti; ana hesabı neyin tuttuğu bilinmiyor (TV'nin eski bağlantısı ya da Jellyfin dışı kullanım, tahmin).
+- Yapılan (kullanıcı isteği "mesajda ikisi de dolu desin"): `BackupAccounts.BusyAsync` metnine her hesabın satırı ("GUEK: dolu (1/1)"), Jellyfin'de izlenenler ve hesaplardaki izleme sayısı Jellyfin'deki izleyenlerden fazlaysa "bağlantılardan biri Jellyfin dışında ya da kapanmamış eski bir izlemede kullanılıyor olabilir" notu; bu durumda "Yine de aç" da çıkar.
+- Ayrıca: pencere açıkken Jellyfin'in yükleniyor halkası metnin üstüne biniyordu; pencere açıkken gizlenir.
+- Ayar yok.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcı): iki hesap doluyken Jellyfin'de izleyen yokken "Hesaplar Jellyfin dışında…", taklit TV izlerken TV satırı ve "bağlantılardan biri Jellyfin dışında ya da kapanmamış eski bir izlemede…" notu ve "Yine de aç"; yalnız ana hesap doluyken soru yok. Chrome'da pencere okunur, halka yok, Vazgeç temiz kapandı.
 
 ## 1.6.4.0 — https sayfada canlı kanal da yedek hesaptan
 
