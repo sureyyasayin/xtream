@@ -46,6 +46,12 @@ public partial class VodBackupMiddleware
         // "xtreamAsk": cihazda eklentinin betigi var (soruyu ve ekran mesajini o gosterir).
         var ui = request.Query.ContainsKey("xtreamAsk");
         var ask = cfg is { AskWhenFull: true } && ui && !request.Query.ContainsKey("xtreamForce");
+
+        // "Dolu" sorusunda secilen hesap: bu istekte (canli kanalda LiveDirectPlayMiddleware'de de) o hesap kullanilir.
+        if (!ask && request.Query.TryGetValue("xtreamAccount", out var chosen) && chosen.Count == 1)
+        {
+            BackupAccounts.Preferred.Value = chosen[0];
+        }
         if (cfg == null
             || !m.Success
             || !(HttpMethods.IsPost(request.Method) || HttpMethods.IsGet(request.Method))
@@ -197,6 +203,19 @@ public partial class VodBackupMiddleware
             {
                 ["Text"] = busy.Text,
                 ["External"] = busy.External,
+                ["Accounts"] = new JsonArray(busy.Accounts.Select(a => (JsonNode)new JsonObject
+                {
+                    ["Key"] = a.Key,
+                    ["Label"] = a.Label,
+                    ["State"] = a.State,
+                    ["External"] = a.External,
+                    ["Viewers"] = new JsonArray(a.Viewers.Select(v => (JsonNode)new JsonObject
+                    {
+                        ["SessionId"] = v.SessionId,
+                        ["Label"] = v.Label,
+                        ["CanStop"] = v.CanStop
+                    }).ToArray())
+                }).ToArray()),
                 ["Viewers"] = new JsonArray(busy.Viewers.Select(v => (JsonNode)new JsonObject
                 {
                     ["SessionId"] = v.SessionId,
