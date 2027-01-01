@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.1.0",
+        "changelog": "Yedek hesap ana hesapla ayni saglayicidansa film, bolum ve kanal adla degil numarasiyla bulunur (ayar gerekmez)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.1.0.zip",
+        "checksum": "9691298ba527bdb1dff9c01a4f4b6b04",
+        "timestamp": "2027-01-01T15:21:47Z"
+      },
+      {
         "version": "1.6.0.0",
         "changelog": "Yedek Xtream hesaplari: ana hesap doluysa ayni icerik baska hesaptan acilir; hepsi doluyken Oynat'ta izleme siniri dolu sorusu (varsayilan acik)",
         "targetAbi": "12.4.0.0",
