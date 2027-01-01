@@ -836,7 +836,10 @@ public static partial class BackupAccounts
     public static async Task<Busy?> BusyAsync(PluginConfiguration cfg, string? deviceId, ISessionManager sessionManager, MediaBrowser.Controller.Library.ILibraryManager libraryManager, CancellationToken ct)
     {
         var full = 0;
-        foreach (var slot in ActiveSlots(cfg))
+        var used = 0;
+        var lines = new List<string>();
+        var slots = ActiveSlots(cfg);
+        foreach (var slot in slots)
         {
             // Soru sormadan once taze bilgi (hesap basina bir istek; yayin acilmaz).
             var s = await ReadStateAsync(cfg, slot, true, ct).ConfigureAwait(false);
@@ -848,6 +851,12 @@ public static partial class BackupAccounts
             if (s.Usable)
             {
                 full++;
+                used += s.Active;
+                lines.Add($"{Cap(slot.Label)}: dolu ({s.Active.ToString(CultureInfo.InvariantCulture)}/{s.Max.ToString(CultureInfo.InvariantCulture)})");
+            }
+            else
+            {
+                lines.Add($"{Cap(slot.Label)}: kullanılamıyor");
             }
         }
 
@@ -856,11 +865,25 @@ public static partial class BackupAccounts
             return null;
         }
 
+        // Her hesabin durumu yazilir: Jellyfin'de tek izleyen gorunup hesaplarin hepsi doluysa kullanici nedenini gorsun.
         var viewers = Viewers(deviceId, sessionManager, libraryManager);
-        var text = viewers.Count > 0
-            ? "İzleme sınırı dolu. Şu an izleniyor:\n" + string.Join("\n", viewers.Select(v => v.Label))
-            : "İzleme sınırı dolu: Xtream hesabı şu an Jellyfin dışında bir cihazda ya da uygulamada kullanılıyor.";
-        return new Busy(text, viewers, viewers.Count == 0);
+        var text = new StringBuilder("İzleme sınırı dolu. ")
+            .Append(slots.Count > 1 ? "Bütün hesaplar dolu:\n" : "Hesap dolu:\n")
+            .Append(string.Join("\n", lines));
+        if (viewers.Count > 0)
+        {
+            text.Append("\n\nJellyfin'de izlenen:\n").Append(string.Join("\n", viewers.Select(v => v.Label)));
+        }
+
+        var outside = viewers.Count < used;
+        if (outside)
+        {
+            text.Append("\n\n").Append(viewers.Count == 0
+                ? "Hesaplar Jellyfin dışında bir cihazda ya da uygulamada kullanılıyor."
+                : "Bağlantılardan biri Jellyfin dışında bir cihazda ya da uygulamada (ya da kapanmamış eski bir izlemede) kullanılıyor olabilir.");
+        }
+
+        return new Busy(text.ToString(), viewers, outside);
     }
 
     /// <summary>Jellyfin'de su an Xtream icerigi oynatan diger cihazlar.</summary>

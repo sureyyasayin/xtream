@@ -330,6 +330,11 @@
 
             overlay.appendChild(box);
             document.body.appendChild(overlay);
+            // Jellyfin'in yukleniyor halkasi pencerenin ustunde kalip metni kapatiyor; pencere acikken gizlenir.
+            var spinners = document.querySelectorAll('.docspinner');
+            for (i = 0; i < spinners.length; i++) {
+                spinners[i].style.visibility = 'hidden';
+            }
             var focused = 0;
             buttons[0].focus();
 
@@ -389,6 +394,9 @@
             function close() {
                 if (overlay.parentNode) {
                     overlay.parentNode.removeChild(overlay);
+                }
+                for (var k = 0; k < spinners.length; k++) {
+                    spinners[k].style.visibility = '';
                 }
                 open = false;
             }
