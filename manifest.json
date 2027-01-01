@@ -6,7 +6,16 @@
     "overview": "Xtream film, dizi ve canli TV kanallarini Jellyfin'e ekler",
     "owner": "sureyyasayin",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
+      {
+        "version": "1.6.0.0",
+        "changelog": "Yedek Xtream hesaplari: ana hesap doluysa ayni icerik baska hesaptan acilir; hepsi doluyken Oynat'ta izleme siniri dolu sorusu (varsayilan acik)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.0.0.zip",
+        "checksum": "0377f4d0d4df11d6e07201c36ee8692d",
+        "timestamp": "2027-01-01T14:20:11Z"
+      },
       {
         "version": "1.5.30.0",
         "changelog": "Acilan Xtream film ve bolumune Turkce altyazi oynatma baslamadan iner ve ayni acilista secilebilir; dublajli ya da altyazili icerige inmez (varsayilan acik)",
