@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.6.4.0",
+        "changelog": "https adresle acilan tarayicida canli kanal da ana hesap doluyken yedek hesaptan acilir (yedek hesaplar acikken, ayar gerekmez)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.6.4.0.zip",
+        "checksum": "f66ed22faf15a0188ba5d247aab1c131",
+        "timestamp": "2027-01-01T17:07:19Z"
+      },
+      {
         "version": "1.6.3.0",
         "changelog": "Film ve dizi sayfasinda Platformda ac dugmeleri: Netflix, Disney+, Prime Video, Tivibu gibi servislerde kendi aboneliginizle izleyin (varsayilan acik, TV'de yalnizca ad)",
         "targetAbi": "12.4.0.0",
