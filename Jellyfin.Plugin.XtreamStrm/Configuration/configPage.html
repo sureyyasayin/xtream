@@ -452,6 +452,31 @@
             }
 
             var extras = [];
+            var extrasTimer = null;
+
+            /** Ek listelerin uygulanmasi sunucuda arka planda surer (kanal basina birkac saniye); bitene kadar sorar. */
+            function watchExtras(page) {
+                var out = $(page, '#xsExtraResult');
+                var started = Date.now();
+                if (extrasTimer) { clearTimeout(extrasTimer); }
+                function poll() {
+                    api('XtreamStrm/ExtraM3u/Apply').then(function (r) {
+                        if (r && r.running) {
+                            var s = Math.round((Date.now() - started) / 1000);
+                            out.textContent = 'Kanallar tek tek deneniyor (' + s + ' sn). Kanal sayısına göre birkaç dakika sürebilir; sayfadan çıkabilirsiniz, iş sunucuda devam eder.';
+                            extrasTimer = setTimeout(poll, 3000);
+                            return;
+                        }
+                        extrasTimer = null;
+                        if (!r || r.none) { return; }
+                        var lines = r.lines || [];
+                        lines.push('Canlı TV\'ye eklenen ek kanal: ' + (r.channels || 0) + '.');
+                        if (r.guide) { lines.push('Canlı TV listesi yenileniyor; kanallar birkaç dakika içinde görünür.'); }
+                        out.textContent = lines.join('\n');
+                    }, function () { extrasTimer = setTimeout(poll, 5000); });
+                }
+                poll();
+            }
 
             function renderExtras(page) {
                 var box = $(page, '#xsExtras');
@@ -630,6 +655,7 @@
                         return { Name: b.Name || '', BaseUrl: b.BaseUrl || '', Username: b.Username || '', Password: b.Password || '', MaxConnections: b.MaxConnections || 0, Enabled: b.Enabled !== false };
                     });
                     renderBackups(page);
+                    if (!extrasTimer) { watchExtras(page); }
                     extras = (c.ExtraM3us || []).map(function (x) {
                         return { Name: x.Name || '', Url: x.Url || '', Groups: (x.Groups || []).slice(), Enabled: x.Enabled !== false, list: null };
                     });
@@ -802,12 +828,9 @@
 
             $(page, '#xsApplyExtras').addEventListener('click', function () {
                 var out = $(page, '#xsExtraResult');
-                out.textContent = 'Kaydediliyor ve kanallar deneniyor; kanal sayısına göre birkaç dakika sürebilir…';
-                save(page, true).then(function () { return api('XtreamStrm/ExtraM3u/Apply', 'POST-JSON'); }).then(function (r) {
-                    var lines = (r && r.lines) || [];
-                    lines.push('Canlı TV\'ye eklenen ek kanal: ' + ((r && r.channels) || 0) + '.');
-                    if (r && r.guide) { lines.push('Canlı TV listesi yenileniyor; kanallar birkaç dakika içinde görünür.'); }
-                    out.textContent = lines.join('\n');
+                out.textContent = 'Kaydediliyor…';
+                save(page, true).then(function () { return api('XtreamStrm/ExtraM3u/Apply', 'POST-JSON'); }).then(function () {
+                    watchExtras(page);
                 }, function () { out.textContent = 'Uygulanamadı (sunucu yanıt vermedi).'; });
             });
 

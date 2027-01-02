@@ -8,6 +8,7 @@ using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 
@@ -27,6 +28,7 @@ public class XtreamSyncTask : IScheduledTask
     private readonly IServerConfigurationManager _configurationManager;
     private readonly ITaskManager _taskManager;
     private readonly ITunerHostManager _tunerHostManager;
+    private readonly IMediaEncoder _mediaEncoder;
     private bool _guideQueued;
     private StreamLinks? _links;
     private TmdbTitles? _tmdb;
@@ -37,8 +39,10 @@ public class XtreamSyncTask : IScheduledTask
         IServerConfigurationManager configurationManager,
         ITaskManager taskManager,
         ITunerHostManager tunerHostManager,
+        IMediaEncoder mediaEncoder,
         ILogger<XtreamSyncTask> logger)
     {
+        _mediaEncoder = mediaEncoder;
         _httpClientFactory = httpClientFactory;
         _libraryManager = libraryManager;
         _configurationManager = configurationManager;
@@ -175,7 +179,7 @@ public class XtreamSyncTask : IScheduledTask
         // Ek M3U listeleri (Xtream'e istek gitmez): kanallar yeniden denenir, acilmayanlar cikar, duzelenler geri gelir.
         try
         {
-            var extra = await ExtraPlaylists.RunAsync(_httpClientFactory, _configurationManager, _libraryManager, cfg, plugin, _logger, cancellationToken).ConfigureAwait(false);
+            var extra = await ExtraPlaylists.RunAsync(_httpClientFactory, _configurationManager, _libraryManager, _mediaEncoder.ProbePath, cfg, plugin, _logger, cancellationToken).ConfigureAwait(false);
             if (extra.Channels > 0 || extra.Lines.Count > 0)
             {
                 liveText += $" Ek M3U kanali: {extra.Channels}.";

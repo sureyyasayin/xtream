@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -48,6 +50,14 @@ public static partial class ExtraPlaylists
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    /// <summary>iptv-org etiketleri: "(1080p)", "[Geo-blocked]", "[Not 24/7]". Izleyene bilgi vermez, addan atilir.</summary>
+    [GeneratedRegex(@"\(\d{3,4}[pi]\)|\[[^\]]*\]")]
+    private static partial Regex Tags();
+
+    /// <summary>Rakamla baslayan ad ("24 TV", "360").</summary>
+    [GeneratedRegex(@"^(\d+(?:[.,]\d+)?) ")]
+    private static partial Regex LeadingNumber();
+
     private static string Clean(string s) => Spaces().Replace(Circled().Replace(s, " "), " ").Trim();
 
     /// <summary>M3U metninden kanallar (#EXTINF + adres; yalnizca http/https).</summary>
@@ -97,10 +107,10 @@ public static partial class ExtraPlaylists
                 }
             }
 
-            var name = Clean(comma >= 0 ? current[(comma + 1)..] : string.Empty);
+            var name = Clean(Tags().Replace(comma >= 0 ? current[(comma + 1)..] : string.Empty, " "));
             if (name.Length == 0)
             {
-                name = Clean(attrs.GetValueOrDefault("tvg-name") ?? string.Empty);
+                name = Clean(Tags().Replace(attrs.GetValueOrDefault("tvg-name") ?? string.Empty, " "));
             }
 
             if (name.Length == 0)
@@ -188,12 +198,12 @@ public static partial class ExtraPlaylists
     /// Listeleri alir, secilen gruplarin kanallarini dener, acilanlari yazar ve tuner'i kaydeder. Liste alinamazsa
     /// onceki alinan hali kullanilir; hicbir kanal acilmazsa (ag sorunu olabilir) onceki dosya korunur.
     /// </summary>
-    public static async Task<Result> RunAsync(IHttpClientFactory factory, IConfigurationManager config, ILibraryManager libraryManager, PluginConfiguration cfg, Plugin plugin, ILogger logger, CancellationToken ct)
+    public static async Task<Result> RunAsync(IHttpClientFactory factory, IConfigurationManager config, ILibraryManager libraryManager, string? probePath, PluginConfiguration cfg, Plugin plugin, ILogger logger, CancellationToken ct)
     {
         await Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await RunLockedAsync(factory, config, libraryManager, cfg, plugin, logger, ct).ConfigureAwait(false);
+            return await RunLockedAsync(factory, config, libraryManager, probePath, cfg, plugin, logger, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -201,7 +211,7 @@ public static partial class ExtraPlaylists
         }
     }
 
-    private static async Task<Result> RunLockedAsync(IHttpClientFactory factory, IConfigurationManager config, ILibraryManager libraryManager, PluginConfiguration cfg, Plugin plugin, ILogger logger, CancellationToken ct)
+    private static async Task<Result> RunLockedAsync(IHttpClientFactory factory, IConfigurationManager config, ILibraryManager libraryManager, string? probePath, PluginConfiguration cfg, Plugin plugin, ILogger logger, CancellationToken ct)
     {
         var lines = new List<string>();
         var all = cfg.ExtraM3us ?? Array.Empty<ExtraM3u>();
@@ -271,7 +281,7 @@ public static partial class ExtraPlaylists
             selected = selected.Take(MaxChannels).ToList();
         }
 
-        // Her kanal denenir (6'si ayni anda, en cok 5 dk). Denenemeyen (sure doldu) kanal eklenir.
+        // Her kanal denenir (8'i ayni anda, en cok 5 dk). Denenemeyen (sure doldu) kanal eklenir.
         var opens = new bool?[selected.Count];
         if (selected.Count > 0)
         {
@@ -283,8 +293,8 @@ public static partial class ExtraPlaylists
             {
                 await Parallel.ForEachAsync(
                     Enumerable.Range(0, selected.Count),
-                    new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = budget.Token },
-                    async (i, t) => opens[i] = await OpensAsync(http, selected[i].Entry.Url, t).ConfigureAwait(false)).ConfigureAwait(false);
+                    new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = budget.Token },
+                    async (i, t) => opens[i] = await OpensAsync(http, probePath, selected[i].Entry.Url, t).ConfigureAwait(false)).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -363,7 +373,9 @@ public static partial class ExtraPlaylists
                     sb.Append(" tvg-logo=\"").Append(Attr(e.Logo)).Append('"');
                 }
 
-                sb.Append(" group-title=\"").Append(Attr(title)).Append("\",").Append(e.Name).Append('\n');
+                // Jellyfin'in M3U okuyucusu "24 TV" gibi rakamla baslayan addan rakami kanal numarasi sayip atar
+                // (canlida "24 TV" -> "TV", "360" kanali -> "(1080p)"); rakamdan sonraki bosluk bolunmez bosluk olur.
+                sb.Append(" group-title=\"").Append(Attr(title)).Append("\",").Append(LeadingNumber().Replace(e.Name, "$1\u00A0")).Append('\n');
                 sb.Append(e.Url).Append('\n');
                 current.Add(LiveBackupSource.Hash(e.Url));
                 number++;
@@ -385,9 +397,10 @@ public static partial class ExtraPlaylists
 
     /// <summary>
     /// Kanal aciliyor mu: yanit 2xx; HLS listesinde ilk alt liste de 2xx ve M3U olmali (cografi kisitli ya da kapanmis
-    /// kanallar genellikle burada 403/404 verir). Gecici hata icin bir kez daha denenir.
+    /// kanallar genellikle burada 403/404 verir). Gecici hata icin bir kez daha denenir. Gecerse Jellyfin'in kendi
+    /// ffprobe'u da kanali acabilmeli (<see cref="ProbeAsync"/>).
     /// </summary>
-    private static async Task<bool> OpensAsync(HttpClient http, string url, CancellationToken ct)
+    private static async Task<bool> OpensAsync(HttpClient http, string? probePath, string url, CancellationToken ct)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -398,11 +411,77 @@ public static partial class ExtraPlaylists
 
             if (await OnceAsync(http, new Uri(url), 0, ct).ConfigureAwait(false))
             {
-                return true;
+                return string.IsNullOrEmpty(probePath) || await ProbeAsync(probePath, url, ct).ConfigureAwait(false);
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Jellyfin'in ffprobe'u kanali acabiliyor mu (ses ya da goruntu akisi buluyor mu). HTTP denemesi yetmez: parcalari
+    /// .m4v ya da baska uzantili HLS yayinlarini (fMP4) tarayici acar ama Jellyfin'in ffmpeg'i uzanti denetimiyle reddeder
+    /// ("not in allowed_segment_extensions", "mismatches allowed extensions"); kanal TV'de ve tarayicida "Oynatma
+    /// hatasi" verir (02.01.2027, iptv-org Turkiye listesi: BabyTV, BBC Earth, Discovery, National Geographic).
+    /// ffprobe calistirilamazsa yalnizca HTTP denemesine guvenilir.
+    /// </summary>
+    private static async Task<bool> ProbeAsync(string probePath, string url, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(probePath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var a in new[] { "-v", "error", "-user_agent", XtreamClient.UserAgent, "-rw_timeout", "10000000", "-probesize", "2000000", "-analyzeduration", "2000000", "-show_entries", "stream=codec_type", "-of", "csv=p=0", url })
+        {
+            psi.ArgumentList.Add(a);
+        }
+
+        using var proc = new Process { StartInfo = psi };
+        try
+        {
+            if (!proc.Start())
+            {
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            return true;
+        }
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(25));
+        try
+        {
+            var output = proc.StandardOutput.ReadToEndAsync(cts.Token);
+            var errors = proc.StandardError.ReadToEndAsync(cts.Token);
+            await proc.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            var text = await output.ConfigureAwait(false);
+            await errors.ConfigureAwait(false);
+            return proc.ExitCode == 0
+                && (text.Contains("video", StringComparison.Ordinal) || text.Contains("audio", StringComparison.Ordinal));
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                proc.Kill(true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+            {
+                // zaten kapandi
+            }
+
+            if (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return false;
+        }
     }
 
     private static async Task<bool> OnceAsync(HttpClient http, Uri uri, int depth, CancellationToken ct)
