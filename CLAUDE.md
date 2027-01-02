@@ -45,7 +45,7 @@ Kütüphane büyüktür: yaklaşık 14 bin film, 2.800 dizi, 86 bin bölüm.
 
 ## Erişim ve sırlar
 
-- Bağlantı bu bilgisayardan `plink` / `pscp` ile. Parolayı kullanıcı verir; yalnızca o oturumda kullanılır, dosyaya, hafızaya ya da depoya yazılmaz. API anahtarlarını sunucudaki yapılandırmadan okuyup aynı yerde kullan, ekrana yazdırma.
+- Bağlantı bu bilgisayardan OpenSSH anahtarıyla şifresiz çalışır (`ssh -o BatchMode=yes`, `scp`; `release.ps1` şifre verilmezse bunu kullanır). Anahtar çalışmazsa `plink` / `pscp` ile; parolayı kullanıcı verir, yalnızca o oturumda kullanılır, dosyaya, hafızaya ya da depoya yazılmaz. API anahtarlarını sunucudaki yapılandırmadan okuyup aynı yerde kullan, ekrana yazdırma.
 - Xtream hesabı şuralarda açık durur: `.strm` dosyaları, Jellyfin'in `BaseItems.Data` alanı, günlükler, yönlendirme adresleri (`Location`). Bunları gösterme, göstereceksen maskele.
 - Depo herkese açık: parola, anahtar, hesap bilgisi ve kişisel veri commit'e girmez.
 
@@ -76,7 +76,7 @@ Onaylı olsa bile yeniden başlatmadan, kurmadan ya da tarama başlatmadan hemen
 ### Yayın
 
 ```powershell
-.\release.ps1 -Version 1.5.x.0 -Changelog "Aciklama" -Password <ssh sifresi> [-NoInstall]
+.\release.ps1 -Version 1.5.x.0 -Changelog "Aciklama" [-Password <ssh sifresi>] [-NoInstall]
 ```
 
 - `main` üzerinde, bu bilgisayardaki çalışma kopyasından çalıştırılır. Derler, zip ve `manifest.json` kaydını üretir, push eder; `-NoInstall` yoksa kurup Jellyfin'i yeniden başlatır.

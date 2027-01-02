@@ -77,7 +77,14 @@ public class DetailsController : ControllerBase
             type = tv ? "Series" : "Movie",
             tmdb,
             rows = rows.Select(r => new { label = r.Label, value = r.Value }),
-            providers = details.Providers.Select(p => new { name = p.Name, logo = p.Logo, url = cfg.WatchButtons ? p.Url : null, direct = p.Direct }),
+            providers = details.Providers.Select(p => new
+            {
+                name = p.Name,
+                logo = p.Logo,
+                url = cfg.WatchButtons ? p.Url : null,
+                direct = p.Direct,
+                tvApp = cfg.WatchButtons ? p.TvApp : null
+            }),
             collection = details.Collection.Count > 1
                 ? new { name = details.CollectionName, items = CollectionCards(details.Collection, item, tmdb!, user) }
                 : null

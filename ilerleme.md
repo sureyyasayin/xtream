@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.5.0 | 02.01.2027 | LG TV'de film/dizi sayfasındaki servis adı servisin uygulamasını açar (Netflix'te filmin kendisi); Apple yapımlarına Apple TV düğmesi |
 | 1.7.4.0 | 02.01.2027 | Adı noktayla başlayan filmler ("... Adına", ".45") kütüphaneye girer |
 | 1.7.3.0 | 02.01.2027 | Ek M3U: açılan kanalın yanlışlıkla elenmesi düzeltildi (tekrar deneme, yalnızca ilk kalite) |
 | 1.7.2.0 | 02.01.2027 | Ek M3U: Jellyfin'in açamadığı kanallar da elenir (ör. BBC Earth, BabyTV); "24 TV" gibi adlar düzgün; uygulama arka planda |
@@ -55,6 +56,15 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.5.0 — TV'de "Platformda aç"; Apple yapımlarına Apple TV
+
+- Sorun: kullanıcı TV'de "Çal Kaç 2" sayfasında Netflix'e bastı, tepki yok (1.6.3.0'dan beri TV'de yalnızca ad yazıyordu). Bilgisayarda Silo'nun "TV+" düğmesi TMDb'nin izleme sayfasına gidiyordu: TMDb Türkiye listesinde Silo yalnızca Turkcell TV+ (logosu kontrol edildi); Turkcell TV+ için doğrudan adres kaynağı yok.
+- Bulgu: resmî Jellyfin webOS uygulaması (1.2.2, kaynak kodu) `openUrl` isteğini karşılamıyor; Jellyfin'i iframe'de açıyor. Aynı yapıda kurulan deneme uygulamasında iframe'den dış sayfaya erişim engelli, ama `PalmServiceBridge` iframe'de var ve Netflix'i başlatma çağrısı `returnValue: true` döndü, Netflix açıldı. Deneme uygulaması kaldırıldı.
+- Yapılan: LG TV'de servis adı kumandayla seçilen düğme; Tamam'a basınca servisin TV uygulaması ana ekranıyla açılır (filmi orada aratmak gerekir). Yüklü değilse "… bu televizyonda yüklü değil" yazar. Apple'ın kendi yapımı (Wikidata: yayınlayan/dağıtan Apple TV) ve Apple TV listede yoksa Apple TV düğmesi eklenir (Silo → tv.apple.com/tr/show/…).
+- Ayar: mevcut ""Platformda aç" düğmeleri" (`WatchButtons`), varsayılan açık.
+- Test: yalıtılmış Jellyfin 12.4 (sıfırdan, varsayılan ayar; Silo ve Stranger Things `.strm`). Uç: Silo → TV+ (TMDb sayfası) + Apple TV (`tv.apple.com/tr/show/umc.cmc.3yksgc857px0k0rqe5zd4jice`, `com.apple.appletv`); Stranger Things → Netflix (`netflix`, filmin numarası), Apple TV eklenmedi. Chrome: bilgisayarda iki düğme; TV görünümünde sahte köprüyle düğmeye ok tuşlarıyla gelindi (çerçeve görünüyor), Enter `applicationManager/launch` çağırdı, "not exist" yanıtında "Netflix uygulaması bu televizyonda yüklü değil." yazdı; köprüsüz TV'de düz ad; telefon görünümünde bağlantılar.
+- LG TV (ares-launch): `netflix` açıldı. `amazon`, `com.disney.disneyplus-prod`, `com.apple.appletv` "not exist" (kullanıcı: bu uygulamalar TV'de yüklü değil; kimlikler doğrulanamadı). Netflix'e `contentTarget` ile dizi verildiğinde ilk denemede ana ekran açıldı (Netflix zaten açıktı); kapatıp dört biçim denendi (`api-global…/titles/movie/`, `api.netflix.com…/titles/movies/`, `www.netflix.com/title/`, `…/titles/series/`), kullanıcı: dördünde de ana ekran. Bu yüzden filmin kendisi gönderilmiyor.
 
 ## 1.7.4.0 — Adı noktayla başlayan filmler kütüphanede
 
@@ -541,7 +551,7 @@ Kullanıcı isteği: "Jellyfin geceleri kanalları, filmleri, dizileri güncelle
 - Bu sunucuda şifre gizliliği kapalı (`HideCredentials=false`, 11.12.2026'dan önce de öyleydi, nedeni bilinmiyor). Açılırsa yedek hesaba geçişte Jellyfin'in incelemesi de yedeğe gider; bütün `.strm` dosyaları bir gecede yeniden yazılır, LG TV'de film açılışı denenmeli. Kullanıcıya sorulacak.
 - LG TV uygulamasının oturumu uzaktan kumanda edilemiyor (`SupportsMediaControl` false): "İzleme sınırı dolu" penceresinde TV'deki izleme durdurulamaz, "Kesilebilir" diye yazar; hesap seçilince ne olacağına sağlayıcı karar verir. Çözüm için betiğin TV'de sunucuyu dinlemesi gerekir; ayrıca tasarlanacak.
 - "İzleme sınırı dolu" penceresi gerçek LG TV'de (kumanda Geri tuşu) ve telefonda denenecek.
-- "Platformda aç" (1.6.3.0) TV'de yalnızca ad yazar. LG TV'de Jellyfin uygulamasından Netflix/Prime uygulamasını açmak (webOS uygulama başlatma) TV boşken denenecek; olursa TV'de de düğme olur. Telefonda düğmenin servisin uygulamasını açtığı denenecek.
+- "Platformda aç" TV'de (1.7.5.0): Tivibu, Turkcell TV+, HBO Max, tabii, Exxen gibi yerli servislerin LG uygulama kimlikleri bilinmiyor (TV yüklü uygulama listesini vermiyor); bulunursa `TmdbDetails.TvApps`'e eklenir. Telefonda düğmenin servisin uygulamasını açtığı denenecek.
 
 - Yer açma (`yer-ac.py`) açık (12.12.2026) ve çalıştığı görüldü: Nocturne S01E08 izlendi işaretlenince 14.12.2026 gecesi çöpe taşındı (0,6 GB), 22.12.2026'da çöpten silindi; bölüm Xtream'den oynuyor. Nocturne S01E09 izlenmeyi bekliyor.
 - Açıklama görevi (1.5.29.0): **birikmiş iş bitti** (13.12.2026 01:08). Peş peşe beş taramada 501 film/dizi ve 10.131 bölüm açıklaması Türkçeye döndü (600 sn'lik turlarda ~2.600 bölüm; son tur 494), "sonraki taramaya kalan: 0". İngilizce kalan 182 film, 14 dizi ve 2.495 bölümün Türkçe açıklaması kaynakta yok. Kimlik sayısı değişmedi. Yeni gelenler gece taramasında çevrilir. Önceki sürüm: `backups/eklenti-1.5.29.0/`.

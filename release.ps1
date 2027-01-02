@@ -1,9 +1,10 @@
 # Yeni surum yayinlar: sunucuda derler, zip + manifest gunceller, GitHub'a gonderir, sunucuya kurar.
-# Kullanim:  .\release.ps1 -Version 1.2.0.0 -Changelog "Aciklama" -Password <ssh sifresi>
+# Kullanim:  .\release.ps1 -Version 1.2.0.0 -Changelog "Aciklama" [-Password <ssh sifresi>]
+# -Password verilmezse Windows OpenSSH (ssh/scp) anahtarla baglanir (~/.ssh, sunucuda yetkili anahtar gerekir).
 param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Changelog,
-    [Parameter(Mandatory)][string]$Password,
+    [string]$Password,
     [string]$Server = "sureyya@192.168.10.76",
     [string]$HostKey = "SHA256:rxfQIuLYU3j12/MivwQLmHsGEvs31VXziubNT5VoUus",
     [string]$RemoteRoot = "/home/sureyya/iptv",
@@ -15,7 +16,14 @@ $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $plink = "C:\Program Files\PuTTY\plink.exe"; $pscp = "C:\Program Files\PuTTY\pscp.exe"
 $utf8 = New-Object Text.UTF8Encoding $false
-function Remote([string]$cmd) { & $plink -batch -ssh -hostkey $HostKey -pw $Password $Server $cmd; if ($LASTEXITCODE -ne 0) { throw "Uzak komut basarisiz: $cmd" } }
+function Remote([string]$cmd) {
+    if ($Password) { & $plink -batch -ssh -hostkey $HostKey -pw $Password $Server $cmd } else { & ssh -o BatchMode=yes $Server $cmd }
+    if ($LASTEXITCODE -ne 0) { throw "Uzak komut basarisiz: $cmd" }
+}
+function Copy-Scp([string[]]$a) {
+    if ($Password) { & $pscp -batch -q -hostkey $HostKey -pw $Password @a } else { & scp -q -o BatchMode=yes @a }
+    if ($LASTEXITCODE -ne 0) { throw "Kopyalama basarisiz: $($a -join ' ')" }
+}
 
 # 1) Surum numarasi
 $csproj = "$repo\Jellyfin.Plugin.XtreamStrm\Jellyfin.Plugin.XtreamStrm.csproj"
@@ -26,12 +34,12 @@ $c = [regex]::Replace($c, '<FileVersion>[^<]+</FileVersion>', "<FileVersion>$Ver
 
 # 2) Sunucuda derle
 Remote "rm -rf $RemoteRoot/Jellyfin.Plugin.XtreamStrm"
-& $pscp -batch -q -r -hostkey $HostKey -pw $Password "$repo\Jellyfin.Plugin.XtreamStrm" "${Server}:$RemoteRoot/"
+Copy-Scp @('-r', "$repo\Jellyfin.Plugin.XtreamStrm", "${Server}:$RemoteRoot/")
 Remote "cd $RemoteRoot/Jellyfin.Plugin.XtreamStrm && sed -i 's/\r`$//' build.sh && sh build.sh 2>&1 | grep -E 'error|\.dll' ; test -f out/Jellyfin.Plugin.XtreamStrm.dll"
 
 # 3) Zip + manifest
 $tmp = Join-Path $env:TEMP "xtream-strm-$Version"; New-Item -ItemType Directory -Force $tmp | Out-Null
-& $pscp -batch -q -hostkey $HostKey -pw $Password "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/Jellyfin.Plugin.XtreamStrm.dll" $tmp
+Copy-Scp @("${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/Jellyfin.Plugin.XtreamStrm.dll", $tmp)
 $zip = "$repo\releases\xtream-strm_$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$tmp\Jellyfin.Plugin.XtreamStrm.dll" -DestinationPath $zip
@@ -91,8 +99,8 @@ $meta = @"
 }
 "@
 $metaFile = "$tmp\meta.json"; [IO.File]::WriteAllText($metaFile, $meta.Replace("`r", ""), $utf8)
-& $pscp -batch -q -hostkey $HostKey -pw $Password $metaFile "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json"
-& $pscp -batch -q -hostkey $HostKey -pw $Password "$repo\images\logo.png" "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/logo.png"
+Copy-Scp @($metaFile, "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json")
+Copy-Scp @("$repo\images\logo.png", "${Server}:$RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/logo.png")
 $pd = "$RemoteRoot/config/jellyfin/data/plugins"
 Remote "docker stop jellyfin >/dev/null && rm -rf $pd/Xtream\ STRM_* && mkdir -p '$pd/Xtream STRM_$Version' && cp $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/Jellyfin.Plugin.XtreamStrm.dll $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/meta.json $RemoteRoot/Jellyfin.Plugin.XtreamStrm/out/logo.png '$pd/Xtream STRM_$Version/' && docker start jellyfin >/dev/null && sleep 25 && docker logs --since 1m jellyfin 2>&1 | grep -E 'Loaded plugin: Xtream|FTL|Startup complete' | cut -c1-200"
 "Yayinlandi: $Version (md5 $md5)"
