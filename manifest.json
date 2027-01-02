@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.7.5.0",
+        "changelog": "LG TV'de film/dizi sayfasindaki Netflix gibi servis adlari o servisin TV uygulamasini acar; Apple yapimlarina (or. Silo) Apple TV dugmesi eklenir. Varsayilan acik",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.7.5.0.zip",
+        "checksum": "b389ee82bcc4da09c3beae9d88352779",
+        "timestamp": "2027-01-02T12:55:42Z"
+      },
+      {
         "version": "1.7.4.0",
         "changelog": "Adi noktayla baslayan filmler (or. '... Adina', '.45') artik kutuphaneye girer; Jellyfin bu klasorleri gizli sayip taramiyordu",
         "targetAbi": "12.4.0.0",
