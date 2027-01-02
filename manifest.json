@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.7.3.0",
+        "changelog": "Ek M3U: acilan kanalin yanlislikla elenmesi duzeltildi (acilmazsa bir kez daha denenir, yalnizca ilk kalite denenir, daha hizli)",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.7.3.0.zip",
+        "checksum": "81b941f6892680645ebc2bca49475ed4",
+        "timestamp": "2027-01-02T01:31:32Z"
+      },
+      {
         "version": "1.7.2.0",
         "changelog": "Ek M3U: Jellyfin'in acamadigi kanallar da elenir (or. BBC Earth, BabyTV), 24 TV gibi adlar duzgun gorunur, uygulama arka planda surer",
         "targetAbi": "12.4.0.0",
