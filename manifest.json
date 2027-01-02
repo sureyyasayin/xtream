@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/images/logo.png",
     "versions": [
       {
+        "version": "1.7.4.0",
+        "changelog": "Adi noktayla baslayan filmler (or. '... Adina', '.45') artik kutuphaneye girer; Jellyfin bu klasorleri gizli sayip taramiyordu",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/sureyyasayin/xtream/main/releases/xtream-strm_1.7.4.0.zip",
+        "checksum": "f0f89e18ff56889bd2d04adc3d58a877",
+        "timestamp": "2027-01-02T02:30:43Z"
+      },
+      {
         "version": "1.7.3.0",
         "changelog": "Ek M3U: acilan kanalin yanlislikla elenmesi duzeltildi (acilmazsa bir kez daha denenir, yalnizca ilk kalite denenir, daha hizli)",
         "targetAbi": "12.4.0.0",
