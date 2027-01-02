@@ -71,9 +71,6 @@ internal sealed partial class TmdbDetails
         /// <summary>LG TV'de acilacak uygulama; bilinmiyorsa null.</summary>
         public string? TvApp { get; }
 
-        /// <summary>TV uygulamasina verilen acilis bilgisi (Netflix'te filmin kendisi); yoksa uygulama ana ekranla acilir.</summary>
-        public string? TvTarget { get; set; }
-
         public string Name { get; }
 
         public string? Logo { get; }
@@ -210,11 +207,6 @@ internal sealed partial class TmdbDetails
                     var link = DirectLinks[wanted[n].Id];
                     wanted[n].Url = (tv ? link.TvUrl : link.MovieUrl) + value;
                     wanted[n].Direct = true;
-                    if (wanted[n].Id == 8)
-                    {
-                        // Netflix TV uygulamasinin filmi dogrudan acma bicimi (LG webOS, contentTarget).
-                        wanted[n].TvTarget = "m=https://api-global.netflix.com/catalog/titles/movie/" + value + "&source_type=4";
-                    }
                 }
             }
 

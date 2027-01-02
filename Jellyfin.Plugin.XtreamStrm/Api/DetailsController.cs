@@ -83,8 +83,7 @@ public class DetailsController : ControllerBase
                 logo = p.Logo,
                 url = cfg.WatchButtons ? p.Url : null,
                 direct = p.Direct,
-                tvApp = cfg.WatchButtons ? p.TvApp : null,
-                tvTarget = cfg.WatchButtons ? p.TvTarget : null
+                tvApp = cfg.WatchButtons ? p.TvApp : null
             }),
             collection = details.Collection.Count > 1
                 ? new { name = details.CollectionName, items = CollectionCards(details.Collection, item, tmdb!, user) }

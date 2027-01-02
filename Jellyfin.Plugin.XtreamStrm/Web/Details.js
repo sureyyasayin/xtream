@@ -102,7 +102,10 @@
     // Cagri yaniti gelene kadar kopru nesnesi elde tutulur (yoksa yanit kaybolabilir).
     var pending = [];
 
-    /** Servisin TV uygulamasini acar (Netflix'te filmin kendisiyle). Sonuc dugmelerin altina yazilir. */
+    /**
+     * Servisin TV uygulamasini ana ekraniyla acar (Netflix filmi dogrudan acma isteklerini LG TV'de yok sayiyor, 02.01.2027'de
+     * dort bicim denendi). Sonuc dugmelerin altina yazilir.
+     */
     function launchTvApp(p, status) {
         status.textContent = p.name + ' açılıyor…';
         var bridge = new window.PalmServiceBridge();
@@ -132,7 +135,7 @@
         try {
             bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({
                 id: p.tvApp,
-                params: p.tvTarget ? { contentTarget: p.tvTarget } : {}
+                params: {}
             }));
         } catch (e) {
             done(p.name + ' açılamadı.');
