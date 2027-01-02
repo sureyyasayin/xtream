@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.2.0 | 02.01.2027 | Ek M3U: Jellyfin'in açamadığı kanallar da elenir (ör. BBC Earth, BabyTV); "24 TV" gibi adlar düzgün; uygulama arka planda |
 | 1.7.1.0 | 02.01.2027 | Ek M3U kanallarının kategori adı listeye verilen ad; ad değişince kategori de değişir |
 | 1.7.0.0 | 02.01.2027 | Ek M3U listeleri: ücretsiz kanal listelerinden seçilen grupların (ör. ülke) açılan kanalları Canlı TV'ye eklenir |
 | 1.6.7.0 | 02.01.2027 | Adres alanına M3U bağlantısı yapıştırınca adres, kullanıcı adı ve şifre ondan alınır |
@@ -52,6 +53,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.2.0 — Ek M3U: açılmayan kanal listeye girmez
+
+- Sorun (canlı, 02.01.2027): kullanıcı iptv-org Türkiye listesini ekledi (175 kanal, 148'i eklendi). 5117 BabyTV ve 5118 BBC Earth TV'de ve bilgisayarda "Oynatma hatası" verdi. Günlük: `URL ... is not in allowed_segment_extensions` / `mismatches allowed extensions`, `FFmpeg exited with code 183`. Yayın adresi 200 dönüyor (HTTP denemesi geçti) ama parçalar `.m4v` uzantılı fMP4; Jellyfin'in ffmpeg'i (8.1.3) uzantı denetimiyle reddediyor. Aynısı Discovery ve National Geographic'te. Ayrıca "24 TV" kanalı "TV", "360" kanalı "(1080p)" adıyla görünüyordu: Jellyfin'in M3U okuyucusu baştaki rakamı kanal numarası sayıp atıyor. Kullanıcı: "açılmayacaksa listede çıkmasın".
+- Yapılan: HTTP denemesini geçen kanal Jellyfin'in ffprobe'uyla da denenir; akış bulunmazsa eklenmez. Ad etiketleri ("(1080p)", "[Geo-blocked]", "[Not 24/7]") atılır; rakamla başlayan adda rakamdan sonra bölünmez boşluk. "Kaydet ve listeleri uygula" sunucuda arka planda çalışır, sayfa sonucu sorar (ilk denemede 2,5 dk süren istek tarayıcı tarafında kesilince uygulama da iptal olmuştu). Aynı anda 8 kanal denenir (önce 6).
+- Ayar yok.
+- Test (yalıtılmış Jellyfin 12.4, gerçek iptv-org listesi, Türkiye grubu): 175 kanaldan 147'si açılıyor, 28'i elendi (BabyTV, BBC Earth, Discovery, National Geographic dahil); "24 TV" 5002, "360" 5003 adıyla; adlarda etiket kalmadı; CNN Türk Jellyfin üzerinden oynatma listesi verdi.
 
 ## 1.7.1.0 — Ek M3U kategori adı = liste adı
 
