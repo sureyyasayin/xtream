@@ -397,8 +397,10 @@ public static partial class ExtraPlaylists
 
     /// <summary>
     /// Kanal aciliyor mu: yanit 2xx; HLS listesinde ilk alt liste de 2xx ve M3U olmali (cografi kisitli ya da kapanmis
-    /// kanallar genellikle burada 403/404 verir). Gecici hata icin bir kez daha denenir. Gecerse Jellyfin'in kendi
-    /// ffprobe'u da kanali acabilmeli (<see cref="ProbeAsync"/>).
+    /// kanallar genellikle burada 403/404 verir). Gecerse Jellyfin'in kendi ffprobe'u da kanali acabilmeli
+    /// (<see cref="ProbeAsync"/>); ana listede yalnizca ilk alt liste denenir (ana listede ffprobe butun kaliteleri
+    /// acar: TRT 1'de 27 sn, ilk alt listeyle 5 sn). Herhangi bir adimda gecici hata icin 3 sn sonra bir kez daha
+    /// denenir (canlida tek denemede acilan TRT Avaz ve ATV de elenmisti, 02.01.2027).
     /// </summary>
     private static async Task<bool> OpensAsync(HttpClient http, string? probePath, string url, CancellationToken ct)
     {
@@ -406,12 +408,13 @@ public static partial class ExtraPlaylists
         {
             if (attempt > 0)
             {
-                await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
             }
 
-            if (await OnceAsync(http, new Uri(url), 0, ct).ConfigureAwait(false))
+            var target = await OnceAsync(http, new Uri(url), 0, ct).ConfigureAwait(false);
+            if (target != null && (string.IsNullOrEmpty(probePath) || await ProbeAsync(probePath, target.AbsoluteUri, ct).ConfigureAwait(false)))
             {
-                return string.IsNullOrEmpty(probePath) || await ProbeAsync(probePath, url, ct).ConfigureAwait(false);
+                return true;
             }
         }
 
@@ -484,7 +487,8 @@ public static partial class ExtraPlaylists
         }
     }
 
-    private static async Task<bool> OnceAsync(HttpClient http, Uri uri, int depth, CancellationToken ct)
+    /// <summary>Tek HTTP denemesi. Acilirsa oynatilacak adres (ana listede ilk alt liste), acilmazsa null.</summary>
+    private static async Task<Uri?> OnceAsync(HttpClient http, Uri uri, int depth, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(8));
@@ -495,7 +499,7 @@ public static partial class ExtraPlaylists
             using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                return false;
+                return null;
             }
 
             var type = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
@@ -513,18 +517,18 @@ public static partial class ExtraPlaylists
 
             if (total == 0)
             {
-                return false;
+                return null;
             }
 
             var text = Encoding.UTF8.GetString(head, 0, total);
             if (!playlist && !text.StartsWith("#EXTM3U", StringComparison.Ordinal))
             {
-                return true;
+                return uri;
             }
 
             if (!text.TrimStart('\uFEFF').StartsWith("#EXTM3U", StringComparison.Ordinal))
             {
-                return false;
+                return null;
             }
 
             // Ana liste: ilk alt liste de denenir (bir kademe).
@@ -533,14 +537,14 @@ public static partial class ExtraPlaylists
                 var baseUri = resp.RequestMessage?.RequestUri ?? uri;
                 var child = text.Split('\n').Select(l => l.Trim()).SkipWhile(l => !l.StartsWith("#EXT-X-STREAM-INF", StringComparison.Ordinal)).Skip(1)
                     .FirstOrDefault(l => l.Length > 0 && !l.StartsWith('#'));
-                return child != null && Uri.TryCreate(baseUri, child, out var next) && await OnceAsync(http, next, 1, ct).ConfigureAwait(false);
+                return child != null && Uri.TryCreate(baseUri, child, out var next) ? await OnceAsync(http, next, 1, ct).ConfigureAwait(false) : null;
             }
 
-            return true;
+            return uri;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UriFormatException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            return false;
+            return null;
         }
     }
 
