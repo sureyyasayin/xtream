@@ -1,6 +1,6 @@
 /*
  * Xtream STRM - film/dizi sayfasina ek bolum: bilgi satirlari (durum, tarihler, butce, ulke, ekip), yayin yerleri
- * ("Platformda ac" dugmeleri; TV'de yalnizca ad) ve serinin filmleri. Veri /XtreamStrm/Details/{id} ucundan; kartlar Jellyfin'in kendi kart ve
+ * ("Platformda ac" dugmeleri; LG TV'de servisin TV uygulamasini acar) ve serinin filmleri. Veri /XtreamStrm/Details/{id} ucundan; kartlar Jellyfin'in kendi kart ve
  * kaydirma ogeleriyle cizilir (kumanda, tema ve tiklama aynen calisir). Kod ES5 (eski LG webOS).
  */
 (function () {
@@ -23,6 +23,9 @@
         '.xs-watch:hover,.xs-watch:focus{background:rgba(128,128,128,.4);outline:0}' +
         '.xs-watch img{width:2em;height:2em;border-radius:.35em;vertical-align:top;margin-right:.55em}' +
         '.xs-watch-x{padding-left:.9em}' +
+        'button.xs-watch{border:0;font:inherit;cursor:pointer}' +
+        '.layout-tv .xs-watch:focus{box-shadow:0 0 0 .16em currentColor}' +
+        '.xs-watch-s{font-size:.85em;opacity:.8}' +
         '@media (max-width:50em){.layout-mobile .xs-info-i{width:50%;padding-right:1em}}' +
         '.xs-none .cardScalable{opacity:.38}.xs-none .cardText{opacity:.6}' +
         '.xs-here .cardScalable{box-shadow:0 0 0 .18em currentColor}';
@@ -91,10 +94,62 @@
         return box;
     }
 
-    /** Yayin yerleri: bilgisayar ve telefonda servisin dugmesi, TV'de (dis adres acilamaz) yalnizca adlar. */
+    /** LG webOS'ta (resmi Jellyfin uygulamasi) sayfanin icinde de bulunan servis koprusu; baska TV'lerde yok. */
+    function webOsBridge() {
+        return typeof window.PalmServiceBridge === 'function';
+    }
+
+    // Cagri yaniti gelene kadar kopru nesnesi elde tutulur (yoksa yanit kaybolabilir).
+    var pending = [];
+
+    /** Servisin TV uygulamasini acar (Netflix'te filmin kendisiyle). Sonuc dugmelerin altina yazilir. */
+    function launchTvApp(p, status) {
+        status.textContent = p.name + ' açılıyor…';
+        var bridge = new window.PalmServiceBridge();
+        pending.push(bridge);
+        function done(text) {
+            status.textContent = text;
+            var i = pending.indexOf(bridge);
+            if (i >= 0) {
+                pending.splice(i, 1);
+            }
+        }
+        bridge.onservicecallback = function (msg) {
+            var r = {};
+            try {
+                r = JSON.parse(msg);
+            } catch (e) {
+                // bos yanit: basarisiz sayilir
+            }
+            if (r.returnValue) {
+                done('');
+            } else if (/exist|not found|no such/i.test(r.errorText || '')) {
+                done(p.name + ' uygulaması bu televizyonda yüklü değil.');
+            } else {
+                done(p.name + ' açılamadı.');
+            }
+        };
+        try {
+            bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({
+                id: p.tvApp,
+                params: p.tvTarget ? { contentTarget: p.tvTarget } : {}
+            }));
+        } catch (e) {
+            done(p.name + ' açılamadı.');
+        }
+    }
+
+    /**
+     * Yayin yerleri: bilgisayar ve telefonda servisin sayfasini acan dugme; LG TV'de servisin TV uygulamasini acan dugme
+     * (uygulama kimligi bilinmeyen servis ve LG disindaki TV'lerde duz ad).
+     */
     function providers(list) {
         var tv = isTv();
-        var links = !tv && list.some(function (p) { return !!p.url; });
+        var apps = tv && webOsBridge();
+        function usable(p) {
+            return tv ? apps && !!p.tvApp : !!p.url;
+        }
+        var links = list.some(usable);
         var item = el('div', 'xs-info-i xs-info-w');
         item.appendChild(el('div', 'xs-info-l', links ? 'Aboneliğinle izle' : 'Türkiye\'de yayında'));
         if (!links) {
@@ -102,9 +157,16 @@
             return item;
         }
         var value = el('div', 'xs-info-v');
+        var status = el('div', 'xs-watch-s');
         list.forEach(function (p) {
-            var a = el(p.url ? 'a' : 'span', 'xs-watch' + (p.logo ? '' : ' xs-watch-x'));
-            if (p.url) {
+            var on = usable(p);
+            var a = el(on ? (tv ? 'button' : 'a') : 'span', 'xs-watch' + (p.logo ? '' : ' xs-watch-x'));
+            if (on && tv) {
+                a.type = 'button';
+                a.addEventListener('click', function () {
+                    launchTvApp(p, status);
+                });
+            } else if (on) {
                 a.href = p.url;
                 a.target = '_blank';
                 a.rel = 'noopener noreferrer';
@@ -121,6 +183,9 @@
             value.appendChild(a);
         });
         item.appendChild(value);
+        if (apps) {
+            item.appendChild(status);
+        }
         return item;
     }
 

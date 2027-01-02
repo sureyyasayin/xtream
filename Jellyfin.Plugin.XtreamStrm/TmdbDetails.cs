@@ -31,6 +31,22 @@ internal sealed partial class TmdbDetails
         [350] = ("P9586", "P9751", "https://tv.apple.com/tr/movie/", "https://tv.apple.com/tr/show/")
     };
 
+    /// <summary>TMDb'nin Apple TV servis numarasi ve logosu.</summary>
+    private const int AppleTv = 350;
+    private const string AppleTvLogo = "/6uhKBfmtzFqOcLousHwZuzcrScK.jpg";
+
+    /// <summary>Wikidata'da Apple TV(+) ogesi: yayinlayan (P449) ya da dagitan (P750) buysa yapim Apple'in kendi yapimidir.</summary>
+    private const string AppleTvItem = "Q62446736";
+
+    /// <summary>LG webOS TV'deki uygulama kimlikleri (TMDb servis numarasiyla). TV'de dugme bu uygulamayi acar; listede olmayan servis TV'de duz ad kalir.</summary>
+    private static readonly Dictionary<int, string> TvApps = new()
+    {
+        [8] = "netflix",
+        [119] = "amazon",
+        [337] = "com.disney.disneyplus-prod",
+        [350] = "com.apple.appletv"
+    };
+
     /// <summary>Gosterilecek satirlar: ad, deger.</summary>
     public List<(string Label, string Value)> Rows { get; } = new();
 
@@ -47,9 +63,16 @@ internal sealed partial class TmdbDetails
             Name = name;
             Logo = logo;
             Url = url;
+            TvApp = TvApps.GetValueOrDefault(id);
         }
 
         public int Id { get; }
+
+        /// <summary>LG TV'de acilacak uygulama; bilinmiyorsa null.</summary>
+        public string? TvApp { get; }
+
+        /// <summary>TV uygulamasina verilen acilis bilgisi (Netflix'te filmin kendisi); yoksa uygulama ana ekranla acilir.</summary>
+        public string? TvTarget { get; set; }
 
         public string Name { get; }
 
@@ -138,11 +161,16 @@ internal sealed partial class TmdbDetails
         }
     }
 
-    /// <summary>Netflix, Disney+ ve Apple TV'de filmin kendi adresi. Wikidata'ya ulasilamadiysa false.</summary>
+    /// <summary>
+    /// Netflix, Disney+ ve Apple TV'de filmin kendi adresi. Apple'in kendi yapimi TMDb'nin Turkiye listesinde Apple TV olarak
+    /// gecmiyorsa (or. Silo yalnizca Turkcell TV+ diye geciyor) Apple TV de eklenir. Yalnizca Turkiye'de bir yayin yeri varsa
+    /// sorulur. Wikidata'ya ulasilamadiysa false.
+    /// </summary>
     private async Task<bool> FindDirectLinksAsync(HttpClient http, bool tv, string id, CancellationToken ct)
     {
         var wanted = Providers.Where(p => p.Url != null && DirectLinks.ContainsKey(p.Id)).ToList();
-        if (wanted.Count == 0)
+        var askApple = Providers.Count > 0 && Providers.All(p => p.Id != AppleTv);
+        if (wanted.Count == 0 && !askApple)
         {
             return true;
         }
@@ -152,6 +180,12 @@ internal sealed partial class TmdbDetails
         {
             var link = DirectLinks[wanted[n].Id];
             query.Append(" OPTIONAL { ?i wdt:").Append(tv ? link.TvProp : link.MovieProp).Append(" ?v").Append(n).Append(" }");
+        }
+
+        var apple = DirectLinks[AppleTv];
+        if (askApple)
+        {
+            query.Append(" OPTIONAL { ?i wdt:P449|wdt:P750 wd:").Append(AppleTvItem).Append(" . ?i wdt:").Append(tv ? apple.TvProp : apple.MovieProp).Append(" ?apple }");
         }
 
         query.Append(" } LIMIT 1");
@@ -176,7 +210,17 @@ internal sealed partial class TmdbDetails
                     var link = DirectLinks[wanted[n].Id];
                     wanted[n].Url = (tv ? link.TvUrl : link.MovieUrl) + value;
                     wanted[n].Direct = true;
+                    if (wanted[n].Id == 8)
+                    {
+                        // Netflix TV uygulamasinin filmi dogrudan acma bicimi (LG webOS, contentTarget).
+                        wanted[n].TvTarget = "m=https://api-global.netflix.com/catalog/titles/movie/" + value + "&source_type=4";
+                    }
                 }
+            }
+
+            if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty("apple", out var a) && Str(a, "value") is { } appleId && SafeId().IsMatch(appleId))
+            {
+                Providers.Add(new Provider(AppleTv, "Apple TV", AppleTvLogo, (tv ? apple.TvUrl : apple.MovieUrl) + appleId) { Direct = true });
             }
 
             return true;
