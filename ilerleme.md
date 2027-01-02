@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.3.0 | 02.01.2027 | Ek M3U: açılan kanalın yanlışlıkla elenmesi düzeltildi (tekrar deneme, yalnızca ilk kalite) |
 | 1.7.2.0 | 02.01.2027 | Ek M3U: Jellyfin'in açamadığı kanallar da elenir (ör. BBC Earth, BabyTV); "24 TV" gibi adlar düzgün; uygulama arka planda |
 | 1.7.1.0 | 02.01.2027 | Ek M3U kanallarının kategori adı listeye verilen ad; ad değişince kategori de değişir |
 | 1.7.0.0 | 02.01.2027 | Ek M3U listeleri: ücretsiz kanal listelerinden seçilen grupların (ör. ülke) açılan kanalları Canlı TV'ye eklenir |
@@ -53,6 +54,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.3.0 — Ek M3U: açılan kanal elenmez
+
+- Sorun (canlı, 1.7.2.0 kurulduktan sonra uygulama, 02.01.2027 04:19): TRT Avaz, ATV, TRT EBA İlkokul, EBA Lise ve TRT Belgesel elendi. Elle ffprobe: TRT Avaz 5–7 sn, ATV 2–4 sn açılıyor (tek denemede geç yanıt); TRT 1 ana listesi 27 sn (ffprobe bütün kaliteleri açıyor, 25 sn sınırına yakın); EBA İlkokul gerçekten açılmıyor (ilk parça bozuk), EBA Lise ve Free-TV'deki TRT Belgesel adresi 40 sn'de yanıtsız.
+- Yapılan: ffprobe'a ilk alt liste verilir; HTTP ya da ffprobe geçmezse 3 sn sonra bir kez daha denenir.
+- Ayar yok.
+- Test (yalıtılmış Jellyfin 12.4, gerçek Free-TV Turkey + iptv-org Türkiye, iki tur): iki turda da aynı sonuç, 181 kanaldan 151'i (önce 148) açılıyor, 102 sn (önce ~150 sn). TRT Avaz ve ATV eklendi; BBC Earth, BabyTV, EBA İlkokul elendi.
 
 ## 1.7.2.0 — Ek M3U: açılmayan kanal listeye girmez
 
