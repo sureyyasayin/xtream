@@ -322,7 +322,9 @@ public static partial class Naming
             }
         }
 
-        var s = SpacesRegex().Replace(sb.ToString(), " ").Trim().TrimEnd('.', ' ');
+        // Bastaki nokta da atilir: Jellyfin noktayla baslayan klasor ve dosyayi gizli sayip taramaz ("... Adina",
+        // ".45" kutuphaneye hic girmemisti, yalnizca Xtream kutusunda gorunuyordu; 02.01.2027).
+        var s = SpacesRegex().Replace(sb.ToString(), " ").Trim().Trim('.', ' ');
         if (s.Length > 180)
         {
             s = s[..180].TrimEnd('.', ' ');

@@ -4,6 +4,7 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 
 | Sürüm | Tarih | Özet |
 |---|---|---|
+| 1.7.4.0 | 02.01.2027 | Adı noktayla başlayan filmler ("... Adına", ".45") kütüphaneye girer |
 | 1.7.3.0 | 02.01.2027 | Ek M3U: açılan kanalın yanlışlıkla elenmesi düzeltildi (tekrar deneme, yalnızca ilk kalite) |
 | 1.7.2.0 | 02.01.2027 | Ek M3U: Jellyfin'in açamadığı kanallar da elenir (ör. BBC Earth, BabyTV); "24 TV" gibi adlar düzgün; uygulama arka planda |
 | 1.7.1.0 | 02.01.2027 | Ek M3U kanallarının kategori adı listeye verilen ad; ad değişince kategori de değişir |
@@ -54,6 +55,13 @@ Sürüm sürüm yapılan işler. En yeni en üstte. Sürüm notlarının asıl k
 | 1.0.0.0 | 16.11.2026 | İlk sürüm |
 
 ---
+
+## 1.7.4.0 — Adı noktayla başlayan filmler kütüphanede
+
+- Sorun (canlı, 02.01.2027): kullanıcı "... Adına" filminin düzenleme ekranında "Harici Kimlikler" olmadığını gördü. Film kütüphanede yoktu: `.strm` dosyası `/data/movies/... Adına (2013) [tmdbid-160165]/` altında duruyordu ama veritabanında o yolda öğe yok; Jellyfin noktayla başlayan klasörü gizli sayıp taramıyor. Kullanıcı filmi "Xtream Filmler" kutusundan açmış; kutu öğesi düz video, kimlik alanı yok (`ExternalIdInfos` boş). Aynı durumda ".45 (2006)" da vardı (toplam 2 klasör).
+- Yapılan: `Naming.Sanitize` baştaki noktaları da atar ("Adına (2013) [tmdbid-160165]", "45 (2006) [tmdbid-14062]"). Eski klasörler `Manifest`'te kayıtlı, ilk senkronizasyonda yenisi yazılıp eskisi silinir.
+- Ayar yok.
+- Test (yalıtılmış Jellyfin 12.4, sahte sağlayıcıya "... Adına (2013)" ve ".45" eklendi): klasörler "Adına (2013) [tmdbid-160165]" ve "45 (2006)", ikisi de kütüphanede film olarak ("... Adına" adı TMDb'den).
 
 ## 1.7.3.0 — Ek M3U: açılan kanal elenmez
 
